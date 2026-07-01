@@ -1,0 +1,15 @@
+tile,score_item,points,reason
+dnoc_core,Data,0,VALID
+dnoc_core,Primary Issue,38,internal/func/hold/reg2reg
+dnoc_core,Issue Diversity,10,5 issue clusters
+dnoc_core,Corner Spread,3,5 fail corners
+dnoc_core,GC Special,0,GC clean
+dnoc_core,Clock/DRV,9,clock/DRV risk
+dnoc_core,Delta,12,"恶化,无对比,恶化"
+soc_bus,Data,0,VALID
+soc_bus,Primary Issue,22,external/func/setup/reg2out
+soc_bus,Issue Diversity,4,2 issue clusters
+soc_bus,Corner Spread,3,3 fail corners
+soc_bus,GC Special,0,GC clean
+soc_bus,Clock/DRV,3,clock/DRV risk
+soc_bus,Delta,0,"无对比,无对比"

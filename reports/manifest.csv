@@ -1,0 +1,7 @@
+snapshot_id,datetime,path,total_tiles,p0,p1,blocking,data_issue,gc_red,external,worst_group,worst_tile
+test_20260701,2026-07-01T22:30:31,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+test_20260701,2026-07-01T22:48:13,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+test_20260701,2026-07-01T22:48:55,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+test_20260701,2026-07-01T22:57:32,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+test_20260701,2026-07-01T23:13:29,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+test_20260701,2026-07-01T23:14:47,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core

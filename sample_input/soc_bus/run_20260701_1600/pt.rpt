@@ -1,0 +1,10 @@
+pt_timing_status
+check corner path_group WNS TNS NUM
+setup pt_func_tt0p75v85c_reg2out_setup reg2out -0.220 -80.00 300
+setup pt_func_ssgnp0p675v125c_reg2out_setup reg2out -0.180 -62.00 210
+setup pt_func_tt0p75v85c_setup reg2rams -0.005 -0.10 16
+
+drv_detail_summary
+drv_type corner count
+clk_tran pt_func_tt0p75v85c_setup 0
+max_cap pt_func_tt0p75v85c_setup 6

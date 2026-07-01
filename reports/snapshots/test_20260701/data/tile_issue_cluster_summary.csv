@@ -1,0 +1,8 @@
+tile,version,issue_key,timing_scope,corner_class,check_type,path_group,severity,corners,worst_wns,worst_tns,max_num,delta_status,delta_detail,rep_corner
+dnoc_core,v20260701_1830,internal/func/hold/reg2reg,internal,func,hold,reg2reg,RED,1,-0.118,-18.42,1840,恶化,"ΔWNS=-0.026, ΔNUM=+620",pt_func_ffgnp0p715v0c_cworst0c_hold
+dnoc_core,v20260701_1830,internal/scan/hold/reg2reg,internal,scan,hold,reg2reg,ORANGE,1,-0.031,-2.9,510,无对比,new/no previous cluster,pt_scan_ffgnp0p715v0c_hold
+dnoc_core,v20260701_1830,internal/gc/hold/reg2reg,internal,gc,hold,reg2reg,ORANGE,1,-0.064,-4.8,410,恶化,"ΔWNS=-0.011, ΔNUM=+90",pt_gc_ffgnp0p715v0c_cworst0c_hold
+dnoc_core,v20260701_1830,internal/func/setup/reg2rams,internal,func,setup,reg2rams,ORANGE,1,-0.027,-1.22,138,混合,"ΔWNS=+0.004, ΔNUM=+44",pt_func_ssgnp0p675v125c_cworst125c_setup
+dnoc_core,v20260701_1830,external/func/setup/reg2out,external,func,setup,reg2out,ORANGE,1,-0.142,-24.0,42,无对比,new/no previous cluster,pt_func_tt0p75v85c_reg2out_setup
+soc_bus,run_20260701_1600,external/func/setup/reg2out,external,func,setup,reg2out,ORANGE,2,-0.22,-80.0,300,无对比,new/no previous cluster,pt_func_tt0p75v85c_reg2out_setup
+soc_bus,run_20260701_1600,internal/func/setup/reg2rams,internal,func,setup,reg2rams,ORANGE,1,-0.005,-0.1,16,无对比,new/no previous cluster,pt_func_tt0p75v85c_setup

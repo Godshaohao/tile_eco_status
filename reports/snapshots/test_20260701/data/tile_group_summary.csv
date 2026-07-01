@@ -1,0 +1,3 @@
+group,group_leader,tile_count,p0,p1,blocking,data_issue,gc_red,external,clock_drv,worst_risk,top_issue
+dnoc,Leader_DNOC,1,0,1,1,0,0,0,1,72,internal/func/hold/reg2reg，WNS=-0.118ns，NUM=1840
+soc,Leader_SOC,1,0,0,0,0,0,1,0,32,external/func/setup/reg2out，WNS=-0.220ns，NUM=300

@@ -1,0 +1,11 @@
+pt_timing_status
+check corner path_group WNS TNS NUM
+hold pt_func_ffgnp0p715v0c_cworst0c_hold reg2reg -0.092 -12.20 1220
+hold pt_gc_ffgnp0p715v0c_cworst0c_hold reg2reg -0.053 -3.90 320
+setup pt_func_ssgnp0p675v125c_cworst125c_setup reg2rams -0.031 -1.40 94
+
+drv_detail_summary
+drv_type corner count
+clk_tran pt_func_ffgnp0p715v0c_cworst0c_hold 58
+max_cap pt_func_ssgnp0p675v125c_cworst125c_setup 14
+non_clk pt_scan_ffgnp0p715v0c_hold 8

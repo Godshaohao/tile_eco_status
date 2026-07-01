@@ -1,0 +1,10 @@
+tile,version,corner,corner_class,drv_group,drv_type,count,severity,source_line,raw,acceptance,trigger_rule
+dnoc_core,v20260701_1500,pt_func_ffgnp0p715v0c_cworst0c_hold,func,clock,clk_tran,58,ORANGE,9,clk_tran pt_func_ffgnp0p715v0c_cworst0c_hold 58,FAIL,ORANGE: clk_tran count=58; acceptance: clk_tran nonzero not allowed
+dnoc_core,v20260701_1500,pt_func_ssgnp0p675v125c_cworst125c_setup,func,physical,max_cap,14,YELLOW,10,max_cap pt_func_ssgnp0p675v125c_cworst125c_setup 14,FAIL,YELLOW: max_cap count=14; acceptance: max_cap nonzero not allowed
+dnoc_core,v20260701_1500,pt_scan_ffgnp0p715v0c_hold,scan,annotation,non_clk,8,YELLOW,11,non_clk pt_scan_ffgnp0p715v0c_hold 8,PASS,YELLOW: non_clk count=8
+dnoc_core,v20260701_1830,pt_func_ffgnp0p715v0c_cworst0c_hold,func,clock,clk_tran,86,ORANGE,11,clk_tran pt_func_ffgnp0p715v0c_cworst0c_hold 86,FAIL,ORANGE: clk_tran count=86; acceptance: clk_tran nonzero not allowed
+dnoc_core,v20260701_1830,pt_gc_ffgnp0p715v0c_cworst0c_hold,gc,clock,clock_noise_height,6,YELLOW,12,clock_noise_height pt_gc_ffgnp0p715v0c_cworst0c_hold 6,FAIL,YELLOW: clock_noise_height count=6; acceptance: clock_noise_height nonzero not allowed
+dnoc_core,v20260701_1830,pt_func_ssgnp0p675v125c_cworst125c_setup,func,physical,max_cap,14,YELLOW,13,max_cap pt_func_ssgnp0p675v125c_cworst125c_setup 14,FAIL,YELLOW: max_cap count=14; acceptance: max_cap nonzero not allowed
+dnoc_core,v20260701_1830,pt_scan_ffgnp0p715v0c_hold,scan,annotation,non_clk,8,YELLOW,14,non_clk pt_scan_ffgnp0p715v0c_hold 8,PASS,YELLOW: non_clk count=8
+soc_bus,run_20260701_1600,pt_func_tt0p75v85c_setup,func,clock,clk_tran,0,GREEN,9,clk_tran pt_func_tt0p75v85c_setup 0,PASS,Clean
+soc_bus,run_20260701_1600,pt_func_tt0p75v85c_setup,func,physical,max_cap,6,YELLOW,10,max_cap pt_func_tt0p75v85c_setup 6,FAIL,YELLOW: max_cap count=6; acceptance: max_cap nonzero not allowed

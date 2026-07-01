@@ -1,0 +1,5 @@
+tile,version,check_type,corner,path_group,severity,wns,tns,num,delta_wns,delta_num,delta_status,select_reason
+dnoc_core,v20260701_1830,setup,pt_func_ssgnp0p675v125c_cworst125c_setup,reg2rams,ORANGE,-0.027,-1.22,138,0.004,44,持平,auto: severity > NUM > WNS > TNS
+dnoc_core,v20260701_1830,hold,pt_func_ffgnp0p715v0c_cworst0c_hold,reg2reg,RED,-0.118,-18.42,1840,-0.025999999999999995,620,恶化,auto: severity > NUM > WNS > TNS
+soc_bus,run_20260701_1600,setup,pt_func_tt0p75v85c_reg2out_setup,reg2out,ORANGE,-0.22,-80.0,300,,,无对比,auto: severity > NUM > WNS > TNS
+soc_bus,run_20260701_1600,hold,-,-,GRAY,,,,,,无对比,no hold rows

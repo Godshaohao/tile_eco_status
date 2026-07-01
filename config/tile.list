@@ -1,0 +1,3 @@
+group,group_leader,tile,owner
+dnoc,Leader_DNOC,dnoc_core,Owner_A
+soc,Leader_SOC,soc_bus,Owner_C

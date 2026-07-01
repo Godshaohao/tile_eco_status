@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "Tile ECO Dashboard Test",
+    "review_mode": "closure_tracking"
+  },
+  "input": {
+    "tile_root": "sample_input",
+    "tile_list": "config/tile.list"
+  },
+  "output": {
+    "report_root": "reports",
+    "snapshot_id": "test_20260701",
+    "auto_refresh_seconds": 600
+  },
+  "discover": {
+    "report_glob": [
+      "**/pt.rpt"
+    ],
+    "version_id": {
+      "mode": "parent_under_tile",
+      "depth_from_tile": 1
+    }
+  }
+}
