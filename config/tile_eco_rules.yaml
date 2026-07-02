@@ -1,0 +1,86 @@
+policy:
+  priority_rules:
+    - id: data_missing_or_parse_fail
+      priority: P0
+      reason: Missing or unparsed data blocks any signoff judgement.
+      when:
+        data_status_in: [MISSING, PARSE_FAIL]
+    - id: gc_red_worse
+      priority: P0
+      reason: GC/special-corner RED got worse and needs immediate owner action.
+      when:
+        gc_red_worse: true
+    - id: gc_red
+      priority: P1
+      reason: GC/special-corner RED is a high-priority closure risk.
+      when:
+        gc_red: true
+    - id: external_red
+      priority: P1
+      reason: External RED timing can require upstream/downstream coordination.
+      when:
+        external_red: true
+    - id: clock_drv_red_or_orange
+      priority: P1
+      reason: Clock DRV RED/ORANGE is a signoff-facing physical risk.
+      when:
+        clock_drv_severity_in: [RED, ORANGE]
+    - id: open_timing_or_drv_issue
+      priority: P3
+      reason: An open timing or DRV issue exists, but no higher explicit rule matched.
+      when:
+        any_blocking_timing: true
+    - id: open_drv_issue
+      priority: P3
+      reason: An open DRV issue exists, but no higher explicit rule matched.
+      when:
+        any_drv_issue: true
+  score_rules:
+    data_missing_score: 100
+    data_suspect: 15
+    primary_issue:
+      by_severity:
+        RED: 28
+        ORANGE: 18
+        YELLOW: 8
+        GREEN: 0
+      gc_red_min: 24
+      external_red_cap: 24
+      internal_func_red_bonus: 6
+      extreme_wns_ns: -0.10
+      extreme_wns_bonus: 4
+      max_points: 38
+    issue_diversity:
+      - min_clusters: 6
+        points: 14
+      - min_clusters: 4
+        points: 10
+      - min_clusters: 2
+        points: 4
+      - min_clusters: 1
+        points: 2
+    corner_spread:
+      - min_corners: 51
+        points: 18
+      - min_corners: 21
+        points: 14
+      - min_corners: 6
+        points: 8
+      - min_corners: 1
+        points: 3
+    gc_special:
+      red_worse: 14
+      red: 10
+    drv:
+      clock:
+        RED: 14
+        ORANGE: 9
+        YELLOW: 5
+      other:
+        RED: 8
+        ORANGE: 8
+        YELLOW: 3
+    delta:
+      primary_worse: 12
+      any_worse: 7
+      any_better: -8

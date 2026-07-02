@@ -4,6 +4,8 @@ project:
 input:
   tile_root: sample_input
   tile_list: config/tile.list
+rules:
+  file: tile_eco_rules.yaml
 output:
   report_root: reports
   snapshot_id: auto
