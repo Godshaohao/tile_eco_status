@@ -28,6 +28,7 @@ is supported when PyYAML is installed; JSON config also works.
 from __future__ import annotations
 
 import argparse
+import copy
 import csv
 import datetime as dt
 import html
@@ -44,6 +45,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 # ----------------------------- defaults -----------------------------
 
 DEFAULT_CONFIG: Dict[str, Any] = {
+    "policy_file": "",
     "project": {
         "name": "Tile ECO Dashboard",
         "review_mode": "closure_tracking",
@@ -62,8 +64,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
         "version_time": {
             "patterns": [
-                r"(20\\d{6})[_-]?(\\d{4})?",
-                r"(20\\d{2})[-_](\\d{2})[-_](\\d{2})[_-]?(\\d{2})(\\d{2})?",
+                r"(20\d{6})[_-]?(\d{4})?",
+                r"(20\d{2})[-_](\d{2})[-_](\d{2})[_-]?(\d{2})(\d{2})?",
             ],
             "prefer": ["version_id", "relative_path", "mtime"],
         },
@@ -138,6 +140,44 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
         "risk_score": {
             "bands": {"p0": 85, "p1": 65, "p2": 40, "p3": 15},
+            "data_unknown_score": 100,
+            "data_unknown_row_points": 25,
+            "data_suspect_score": 15,
+            "primary_issue": {
+                "enabled": True,
+                "severity_points": {"RED": 28, "ORANGE": 18, "YELLOW": 8, "GREEN": 0},
+                "gc_red_floor": 24,
+                "external_red_cap": 24,
+                "internal_func_red_bonus": 6,
+                "extreme_wns_threshold_ns": -0.10,
+                "extreme_wns_bonus": 4,
+                "max_points": 38,
+            },
+            "issue_diversity": {
+                "enabled": True,
+                "thresholds": [
+                    {"min": 6, "points": 14},
+                    {"min": 4, "points": 10},
+                    {"min": 2, "points": 4},
+                    {"min": 1, "points": 2},
+                ],
+            },
+            "corner_spread": {
+                "enabled": True,
+                "thresholds": [
+                    {"min": 51, "points": 18},
+                    {"min": 21, "points": 14},
+                    {"min": 6, "points": 8},
+                    {"min": 1, "points": 3},
+                ],
+            },
+            "gc_special": {"enabled": True, "red_points": 10, "worsening_red_points": 14},
+            "drv_score": {
+                "enabled": True,
+                "clock": {"RED": 14, "ORANGE": 9, "YELLOW": 5},
+                "other": {"RED": 8, "ORANGE": 8, "YELLOW": 3},
+            },
+            "delta_score": {"enabled": True, "primary_worse": 12, "any_worse": 7, "any_better": -8},
             "gc_red_min_priority": "P1",
             "gc_red_worse_priority": "P0",
             "external_red_min_priority": "P1",
@@ -341,23 +381,39 @@ def deep_merge(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def load_config(path: str) -> Dict[str, Any]:
-    cfg = DEFAULT_CONFIG
-    if not path:
-        return cfg
-    p = Path(path)
+def read_config_file(p: Path) -> Dict[str, Any]:
     if not p.exists():
         raise FileNotFoundError(f"config not found: {p}")
     text = p.read_text(encoding="utf-8")
     if p.suffix.lower() == ".json":
-        user_cfg = json.loads(text)
+        return json.loads(text)
     else:
         try:
             import yaml  # type: ignore
-            user_cfg = yaml.safe_load(text) or {}
+            return yaml.safe_load(text) or {}
         except Exception as e:
             raise RuntimeError("YAML config requires PyYAML, or use JSON config. Error: %s" % e)
-    return deep_merge(DEFAULT_CONFIG, user_cfg)
+
+
+def load_config(path: str) -> Dict[str, Any]:
+    cfg = copy.deepcopy(DEFAULT_CONFIG)
+    if not path:
+        return cfg
+    p = Path(path)
+    user_cfg = read_config_file(p)
+    cfg = deep_merge(cfg, user_cfg)
+    policy_file = user_cfg.get("policy_file") or cfg.get("policy_file")
+    if policy_file:
+        pp = Path(str(policy_file))
+        if not pp.is_absolute():
+            pp = p.parent / pp
+            if not pp.exists() and Path(str(policy_file)).exists():
+                pp = Path(str(policy_file))
+        policy_cfg = read_config_file(pp)
+        if "policy" not in policy_cfg:
+            policy_cfg = {"policy": policy_cfg}
+        cfg = deep_merge(cfg, policy_cfg)
+    return cfg
 
 
 def ensure_dir(p: Path) -> None:
@@ -397,6 +453,25 @@ def split_row(line: str) -> List[str]:
     else:
         parts = re.split(r"\s+", line.strip())
     return [p for p in parts if p != ""]
+
+
+def header_key(cell: str) -> str:
+    return re.sub(r"\s+", "_", cell.strip().lower())
+
+
+def is_separator_line(line: str) -> bool:
+    s = line.strip()
+    return bool(s) and set(s) <= {"-", "|", "+", " "}
+
+
+def extend_header_names(names: List[str], cells: List[str], ignore: set[str]) -> None:
+    for cell in cells:
+        name = cell.strip().strip("|")
+        low = header_key(name)
+        if not name or low in ignore or numeric_token(name) is not None:
+            continue
+        if name not in names:
+            names.append(name)
 
 
 def glob_match(text: str, pattern: str) -> bool:
@@ -451,7 +526,13 @@ def risk_html(score: int) -> str:
 def fmt_delta_float(v: Optional[float]) -> str:
     if v is None:
         return "-"
-    return f"{v:+.3f}"
+    return f"{v:+.4f}"
+
+
+def fmt_float4(v: Optional[float]) -> str:
+    if v is None:
+        return ""
+    return f"{v:.4f}"
 
 
 def fmt_delta_int(v: Optional[int]) -> str:
@@ -468,9 +549,9 @@ def timing_rule_hit(r: TimingRow, cfg: Dict[str, Any]) -> str:
     tns_v = max(0.0, -r.tns)
     hits = []
     if wps > 0:
-        hits.append(f"WNS {wps:.1f}ps")
+        hits.append(f"WNS {wps:.4f}ps")
     if tns_v > 0:
-        hits.append(f"TNS {tns_v:.3f}ns")
+        hits.append(f"TNS {tns_v:.4f}ns")
     if r.num > 0:
         hits.append(f"NUM {r.num}")
     yellow = f"yellow>{th.get('green_wns_ps')}ps/{th.get('green_tns_ns')}ns/{th.get('green_num')}"
@@ -789,6 +870,69 @@ def parse_drv_line(tile: str, version: str, line: str, lineno: int, cfg: Dict[st
     return row
 
 
+def build_timing_row(tile: str, version: str, corner: str, path_group: str, wns: float, tns: float, num: int, lineno: int, raw: str, cfg: Dict[str, Any]) -> Optional[TimingRow]:
+    check = detect_check_type(corner, [corner])
+    if check == "unknown":
+        return None
+    cclass = classify_corner(corner, cfg)
+    scope = classify_scope(path_group, corner, raw, cfg)
+    sev = timing_severity(scope, wns, tns, num, cfg)
+    row = TimingRow(tile, version, corner, cclass, scope, check, path_group, wns, tns, num, sev, lineno, raw)
+    acc, why = timing_acceptance(row, cfg)
+    row.acceptance = acc
+    row.trigger_rule = timing_rule_hit(row, cfg) if acc == "PASS" else f"{timing_rule_hit(row, cfg)}; acceptance: {why}"
+    return row
+
+
+def parse_timing_table_row(tile: str, version: str, line: str, lineno: int, path_groups: List[str], cfg: Dict[str, Any]) -> List[TimingRow]:
+    cells = split_row(line)
+    if len(cells) < 2 or numeric_token(cells[0]) is None:
+        return []
+    corner = cells[1].strip()
+    rows: List[TimingRow] = []
+    for idx, path_group in enumerate(path_groups):
+        base = 2 + idx * 3
+        if base + 2 >= len(cells):
+            break
+        wns = numeric_token(cells[base])
+        tns = numeric_token(cells[base + 1])
+        num_v = numeric_token(cells[base + 2])
+        if wns is None or tns is None or num_v is None:
+            continue
+        raw = f"{line.strip()} [path_group={path_group}]"
+        row = build_timing_row(tile, version, corner, path_group, float(wns), float(tns), int(round(num_v)), lineno, raw, cfg)
+        if row:
+            rows.append(row)
+    return rows
+
+
+def parse_drv_table_row(tile: str, version: str, line: str, lineno: int, drv_types: List[str], cfg: Dict[str, Any]) -> List[DrvRow]:
+    cells = split_row(line)
+    if len(cells) < 2 or numeric_token(cells[0]) is None:
+        return []
+    corner = cells[1].strip()
+    cclass = classify_corner(corner, cfg)
+    rows: List[DrvRow] = []
+    for idx, drv_type in enumerate(drv_types):
+        cell_idx = 2 + idx
+        if cell_idx >= len(cells):
+            break
+        count_v = numeric_token(cells[cell_idx])
+        if count_v is None:
+            continue
+        count = int(round(count_v))
+        if count <= 0:
+            continue
+        group = drv_group_for_type(drv_type, cfg)
+        sev = drv_severity(drv_type, count, cfg)
+        row = DrvRow(tile, version, corner, cclass, group, drv_type, count, sev, lineno, f"{line.strip()} [drv_type={drv_type}]")
+        acc, why = drv_acceptance(row, cfg)
+        row.acceptance = acc
+        row.trigger_rule = drv_rule_hit(row) if acc == "PASS" else f"{drv_rule_hit(row)}; acceptance: {why}"
+        rows.append(row)
+    return rows
+
+
 def parse_report(info: ReportInfo, cfg: Dict[str, Any]) -> Tuple[List[TimingRow], List[DrvRow], VersionSummary]:
     p = Path(info.report_path)
     try:
@@ -798,10 +942,60 @@ def parse_report(info: ReportInfo, cfg: Dict[str, Any]) -> Tuple[List[TimingRow]
         return [], [], vs
     timing: List[TimingRow] = []
     drv: List[DrvRow] = []
+    section = ""
+    timing_path_groups: List[str] = []
+    drv_types: List[str] = []
     for i, line in enumerate(lines, 1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
+        low = stripped.lower()
+        if "pt_timing_status" in low:
+            section = "timing"
+            timing_path_groups = []
+            drv_types = []
+            continue
+        if "drv_detail_summary" in low:
+            section = "drv"
+            timing_path_groups = []
+            drv_types = []
+            continue
+        if is_separator_line(stripped):
+            continue
+        if "|" in stripped:
+            cells = split_row(stripped)
+            lcells = [header_key(c) for c in cells]
+            if section == "timing":
+                if "target_name" in lcells:
+                    target_idx = lcells.index("target_name")
+                    after = lcells[target_idx + 1:]
+                    if not any(x in {"wns", "tns", "num"} for x in after):
+                        timing_path_groups = [c for c in cells[target_idx + 1:] if c]
+                    continue
+                if timing_path_groups and numeric_token(cells[0]) is None:
+                    if not any(x in {"wns", "tns", "num"} for x in lcells):
+                        extend_header_names(timing_path_groups, cells, {"index", "target_name", "wns", "tns", "num"})
+                    continue
+                if timing_path_groups:
+                    parsed = parse_timing_table_row(info.tile, info.version_id, stripped, i, timing_path_groups, cfg)
+                    if parsed:
+                        timing.extend(parsed)
+                    continue
+                continue
+            if section == "drv":
+                if "target_name" in lcells:
+                    target_idx = lcells.index("target_name")
+                    drv_types = [c for c in cells[target_idx + 1:] if c]
+                    continue
+                if drv_types and numeric_token(cells[0]) is None:
+                    extend_header_names(drv_types, cells, {"index", "target_name"})
+                    continue
+                if drv_types:
+                    parsed_drv = parse_drv_table_row(info.tile, info.version_id, stripped, i, drv_types, cfg)
+                    if parsed_drv:
+                        drv.extend(parsed_drv)
+                    continue
+                continue
         tr = parse_timing_line(info.tile, info.version_id, stripped, i, cfg)
         if tr:
             timing.append(tr)
@@ -949,7 +1143,7 @@ def aggregate_issues(tile: str, version: str, rows: List[TimingRow], prev_rows: 
                 delta = "混合"
             else:
                 delta = "持平"
-            detail = f"ΔWNS={d_wns:+.3f}, ΔNUM={d_num:+d}"
+            detail = f"ΔWNS={d_wns:+.4f}, ΔNUM={d_num:+d}"
         else:
             delta, detail = "无对比", "new/no previous cluster"
         clusters.append(IssueCluster(tile, version, key, rep.timing_scope, rep.corner_class, rep.check_type, rep.path_group, sev, corners, worst_wns, worst_tns, max_num, delta, detail, rep.corner))
@@ -1048,80 +1242,97 @@ def summarize_drv_types(tile: str, version: str, rows: List[DrvRow], prev_rows: 
     return sorted(out, key=lambda d: (order.get(d.drv_group, 9), -SEV_RANK.get(d.severity, 0), -d.max_count, d.drv_type))
 
 
-def score_spread(corners: int) -> int:
-    if corners > 50:
-        return 18
-    if corners > 20:
-        return 14
-    if corners > 5:
-        return 8
-    if corners > 0:
-        return 3
+def threshold_points(value: int, thresholds: List[Dict[str, Any]]) -> int:
+    for item in sorted(thresholds, key=lambda x: int(x.get("min", 0)), reverse=True):
+        if value >= int(item.get("min", 0)):
+            return int(item.get("points", 0))
     return 0
 
 
-def score_diversity(n: int) -> int:
-    if n >= 6:
-        return 14
-    if n >= 4:
-        return 10
-    if n >= 2:
-        return 4
-    if n == 1:
-        return 2
-    return 0
+def risk_score_cfg(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    return cfg.get("policy", {}).get("risk_score", {})
 
 
-def primary_issue_score(c: Optional[IssueCluster]) -> int:
+def risk_factor_enabled(cfg: Dict[str, Any], name: str) -> bool:
+    item = risk_score_cfg(cfg).get(name, {})
+    return not isinstance(item, dict) or bool(item.get("enabled", True))
+
+
+def score_spread(corners: int, cfg: Dict[str, Any]) -> int:
+    if not risk_factor_enabled(cfg, "corner_spread"):
+        return 0
+    rcfg = risk_score_cfg(cfg).get("corner_spread", {})
+    return threshold_points(corners, rcfg.get("thresholds", []))
+
+
+def score_diversity(n: int, cfg: Dict[str, Any]) -> int:
+    if not risk_factor_enabled(cfg, "issue_diversity"):
+        return 0
+    rcfg = risk_score_cfg(cfg).get("issue_diversity", {})
+    return threshold_points(n, rcfg.get("thresholds", []))
+
+
+def primary_issue_score(c: Optional[IssueCluster], cfg: Dict[str, Any]) -> int:
     if c is None:
         return 0
-    base = {"RED": 28, "ORANGE": 18, "YELLOW": 8, "GREEN": 0}.get(c.severity, 0)
+    if not risk_factor_enabled(cfg, "primary_issue"):
+        return 0
+    pcfg = risk_score_cfg(cfg).get("primary_issue", {})
+    base = int(pcfg.get("severity_points", {}).get(c.severity, 0))
     if c.corner_class == "gc" and c.severity == "RED":
-        base = max(base, 24)
+        base = max(base, int(pcfg.get("gc_red_floor", 24)))
     if c.timing_scope == "external" and c.severity == "RED":
-        base = min(base, 24)
+        base = min(base, int(pcfg.get("external_red_cap", 24)))
     if c.timing_scope == "internal" and c.corner_class == "func" and c.severity == "RED":
-        base += 6
-    # Extreme WNS violation
-    if c.worst_wns is not None and c.worst_wns < -0.10:
-        base += 4
-    return min(base, 38)
+        base += int(pcfg.get("internal_func_red_bonus", 6))
+    if c.worst_wns is not None and c.worst_wns < float(pcfg.get("extreme_wns_threshold_ns", -0.10)):
+        base += int(pcfg.get("extreme_wns_bonus", 4))
+    return min(base, int(pcfg.get("max_points", 38)))
 
 
-def drv_score(drv_rows: List[DrvRow]) -> int:
+def drv_score(drv_rows: List[DrvRow], cfg: Dict[str, Any]) -> int:
     if not drv_rows:
         return 0
+    if not risk_factor_enabled(cfg, "drv_score"):
+        return 0
+    dcfg = risk_score_cfg(cfg).get("drv_score", {})
     worst_clock = [d for d in drv_rows if d.drv_group == "clock" and SEV_RANK.get(d.severity,0) > 0]
     if worst_clock:
         w = sorted(worst_clock, key=lambda d: (SEV_RANK.get(d.severity,0), d.count), reverse=True)[0]
-        return 14 if w.severity == "RED" else 9 if w.severity == "ORANGE" else 5
+        return int(dcfg.get("clock", {}).get(w.severity, 0))
     worst = [d for d in drv_rows if SEV_RANK.get(d.severity,0) > 0]
     if worst:
         w = sorted(worst, key=lambda d: (SEV_RANK.get(d.severity,0), d.count), reverse=True)[0]
-        return 8 if w.severity in {"RED","ORANGE"} else 3
+        return int(dcfg.get("other", {}).get(w.severity, 0))
     return 0
 
 
 def risk_and_priority(status: str, clusters: List[IssueCluster], drv_rows: List[DrvRow], cfg: Dict[str, Any]) -> Tuple[int, str, str, List[List[Any]], str]:
     score_rows: List[List[Any]] = []
+    rcfg = risk_score_cfg(cfg)
     if status in {"MISSING", "PARSE_FAIL"}:
-        score = 100
-        score_rows.append(["Data", 25, status])
+        score = int(rcfg.get("data_unknown_score", 100))
+        score_rows.append(["Data", int(rcfg.get("data_unknown_row_points", 25)), status])
         return score, "P0", "UNKNOWN", score_rows, "数据未知，先补报告/解析"
-    data_score = 15 if status == "SUSPECT" else 0
+    data_score = int(rcfg.get("data_suspect_score", 15)) if status == "SUSPECT" else 0
     primary = clusters[0] if clusters else None
-    primary_score = primary_issue_score(primary)
-    diversity_score = score_diversity(len(clusters))
+    primary_score = primary_issue_score(primary, cfg)
+    diversity_score = score_diversity(len(clusters), cfg)
     total_corners = sum(c.corners for c in clusters)
-    spread = score_spread(total_corners)
+    spread = score_spread(total_corners, cfg)
     gc_red = [c for c in clusters if c.corner_class == "gc" and c.severity == "RED"]
-    gc_score = 14 if any(c.delta_status == "恶化" for c in gc_red) else 10 if gc_red else 0
-    dscore = drv_score(drv_rows)
+    gcfg = rcfg.get("gc_special", {})
+    gc_enabled = risk_factor_enabled(cfg, "gc_special")
+    gc_score = int(gcfg.get("worsening_red_points", 14)) if gc_enabled and any(c.delta_status == "恶化" for c in gc_red) else int(gcfg.get("red_points", 10)) if gc_enabled and gc_red else 0
+    dscore = drv_score(drv_rows, cfg)
     deltas = [c.delta_status for c in clusters[:3]]
-    if "恶化" in deltas:
-        delta_score = 12 if primary and primary.delta_status == "恶化" else 7
+    delcfg = rcfg.get("delta_score", {})
+    if not risk_factor_enabled(cfg, "delta_score"):
+        delta_score = 0
+    elif "恶化" in deltas:
+        delta_score = int(delcfg.get("primary_worse", 12)) if primary and primary.delta_status == "恶化" else int(delcfg.get("any_worse", 7))
     elif "改善" in deltas:
-        delta_score = -8
+        delta_score = int(delcfg.get("any_better", -8))
     else:
         delta_score = 0
     score = max(0, min(100, data_score + primary_score + diversity_score + spread + gc_score + dscore + delta_score))
@@ -1130,11 +1341,11 @@ def risk_and_priority(status: str, clusters: List[IssueCluster], drv_rows: List[
         ["Primary Issue", primary_score, primary.issue_key if primary else "clean"],
         ["Issue Diversity", diversity_score, f"{len(clusters)} issue clusters"],
         ["Corner Spread", spread, f"{total_corners} fail corners"],
-        ["GC Special", gc_score, "GC RED" if gc_red else "GC clean"],
+        ["GC Special", gc_score, "disabled" if not gc_enabled else "GC RED" if gc_red else "GC clean"],
         ["Clock/DRV", dscore, "clock/DRV risk" if dscore else "OK"],
         ["Delta", delta_score, ",".join(deltas) if deltas else "clean"],
     ]
-    bands = cfg["policy"].get("risk_score", {}).get("bands", {})
+    bands = rcfg.get("bands", {})
     if score >= int(bands.get("p0",85)):
         priority = "P0"
     elif score >= int(bands.get("p1",65)):
@@ -1146,16 +1357,16 @@ def risk_and_priority(status: str, clusters: List[IssueCluster], drv_rows: List[
     else:
         priority = "OK"
     # Priority overrides for special cases
-    if gc_red and any(c.delta_status == "恶化" for c in gc_red):
-        priority = max_priority(priority, "P0")
-    elif gc_red:
-        priority = max_priority(priority, "P1")
+    if gc_enabled and gc_red and any(c.delta_status == "恶化" for c in gc_red):
+        priority = max_priority(priority, str(rcfg.get("gc_red_worse_priority", "P0")))
+    elif gc_enabled and gc_red:
+        priority = max_priority(priority, str(rcfg.get("gc_red_min_priority", "P1")))
     if primary and primary.timing_scope == "external" and primary.severity == "RED":
-        priority = max_priority(priority, "P1")
+        priority = max_priority(priority, str(rcfg.get("external_red_min_priority", "P1")))
     if any(d.drv_group == "clock" and d.severity in {"RED", "ORANGE"} for d in drv_rows):
-        priority = max_priority(priority, "P1")
+        priority = max_priority(priority, str(rcfg.get("clock_orange_min_priority", "P1")))
     signoff = "CLEAN" if not clusters and not any(SEV_RANK.get(d.severity,0)>0 for d in drv_rows) else "BLOCKING" if any(c.severity == "RED" for c in clusters) else "NOT_CLEAN"
-    primary_text = primary.issue_key + f"，WNS={primary.worst_wns:.3f}ns，NUM={primary.max_num}" if primary and primary.worst_wns is not None else "当前 policy 下 clean"
+    primary_text = primary.issue_key + f"，WNS={primary.worst_wns:.4f}ns，NUM={primary.max_num}" if primary and primary.worst_wns is not None else "当前 policy 下 clean"
     return score, priority, signoff, score_rows, primary_text
 
 
@@ -1178,9 +1389,10 @@ def write_csv(path: Path, rows: List[Any], fields: Optional[List[str]] = None) -
         else:
             raise TypeError("rows must be dataclass or dict")
         fieldnames = fields or list(dicts[0].keys())
+        formatted = [{k: (fmt_float4(v) if isinstance(v, float) else v) for k, v in row.items()} for row in dicts]
         w = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         w.writeheader()
-        w.writerows(dicts)
+        w.writerows(formatted)
 
 # ----------------------------- HTML -----------------------------
 
@@ -1239,13 +1451,12 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
 <td>{g['data_issue']}</td><td>{g['gc_red']}</td><td>{g['external']}</td><td>{g['clock_drv']}</td>
 <td>{risk_html(g['worst_risk'])}</td><td class="mainissue">{html_escape(g['top_issue'])}</td>
 </tr>""")
-    status_json = json.dumps([asdict(s) for s in statuses], ensure_ascii=False).replace("</script>", "<\\/script>")
     tile_trs = []
     for s in sorted(statuses, key=lambda x: (-PRI_RANK.get(x.priority, 0), -x.risk_score, x.group, x.tile)):
         tile_trs.append(f"""
 <tr class="tile-row" data-group="{html_escape(s.group)}" data-priority="{html_escape(s.priority)}" data-data="{html_escape(s.data)}" data-signoff="{html_escape(s.signoff)}" data-tile="{html_escape(s.tile)}">
 <td>{html_escape(s.group)}</td><td>{html_escape(s.group_leader)}</td>
-<td><a class="link" href="#mini" onclick="showMini('{html_escape(s.tile)}');return false;"><b>{html_escape(s.tile)}</b></a></td>
+<td><a class="link" href="{html_escape(s.detail_href)}"><b>{html_escape(s.tile)}</b></a></td>
 <td>{html_escape(s.owner)}</td><td>{badge(s.data)}</td><td>{badge(s.priority)}</td><td>{risk_html(s.risk_score)}</td>
 <td>{badge(s.signoff)}</td><td>{badge(s.delta)}</td><td class="mainissue">{html_escape(s.primary_issue)}</td>
 <td>{s.issue_count}</td><td class="dist">{html_escape(s.corner_distribution)}</td><td class="dist">{html_escape(s.drv_focus)}</td>
@@ -1259,18 +1470,13 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
   <div class="callout">评价链路：Project → Group Leader → Tile Owner → Issue Cluster → Evidence。主页面只做管理视角；完整 Timing/DRV/Version/Audit 在每个 tile detail 页面。</div>
   {cards_html}
   <section class="panel" id="group"><div class="ph"><div><h2>Group Board</h2><div class="desc">点击 group 行会过滤下方 Tile Worklist。</div></div><div class="toolbar"><span class="chip">Group 是一级管理对象</span><span class="chip">Group Leader → Tile Owner</span></div></div>{table_html(['Group','Group Leader','Tile数','P0','P1','Blocking','Data Issue','GC RED','External','Clock DRV','Worst Risk','Top Issue'], group_trs)}</section>
-  <section class="panel" id="worklist"><div class="ph"><div><h2>Tile Worklist</h2><div class="desc">点击 tile 名显示 mini summary；点击 Open Detail 进入完整 tile HTML。</div></div></div><div class="filters"><select id="fGroup"><option value="">全部 group</option>{group_options}</select><select id="fPriority"><option value="">全部 priority</option>{priority_options}</select><select id="fData"><option value="">全部 data</option><option>VALID</option><option>SUSPECT</option><option>MISSING</option><option>PARSE_FAIL</option></select><input id="fSearch" placeholder="搜索 tile/owner/主因/gc/external"/></div>{table_html(['Group','Group Leader','Tile','Owner','Data','Priority','Risk','Signoff','Delta','Primary Issue','Issues','Corner Distribution','DRV Focus','Version','Detail'], tile_trs, 'tileTable')}<div class="mini-summary" id="mini"><div class="section-title">Selected Tile Mini Summary</div><div id="miniBody" class="note">点击上方 tile 查看 10 秒摘要。</div></div></section>
+  <section class="panel" id="worklist"><div class="ph"><div><h2>Tile Worklist</h2><div class="desc">点击 tile 名直接进入完整 tile detail；主表只保留负责人需要扫视的字段。</div></div></div><div class="filters"><select id="fGroup"><option value="">全部 group</option>{group_options}</select><select id="fPriority"><option value="">全部 priority</option>{priority_options}</select><select id="fData"><option value="">全部 data</option><option>VALID</option><option>SUSPECT</option><option>MISSING</option><option>PARSE_FAIL</option></select><input id="fSearch" placeholder="搜索 tile/owner/主因/gc/external"/></div>{table_html(['Group','Group Leader','Tile','Owner','Data','Priority','Risk','Signoff','Delta','Primary Issue','Issues','Corner Distribution','DRV Focus','Version','Detail'], tile_trs, 'tileTable')}</section>
   <section class="panel" id="policy"><div class="ph"><div><h2>Policy / 页面规则</h2><div class="desc">Risk Score 用于 review 排序，不等价 signoff 通过；最终 signoff 仍要求 required corners clean。</div></div></div><div class="grid cards" style="grid-template-columns:repeat(4,1fr)"><div class="card"><div class="k">Corner Class</div><div class="s">func=常规功能；scan=test/scan；gc=国产工艺/特殊工艺 corner；other=未识别。</div></div><div class="card"><div class="k">Timing Scope</div><div class="s">internal=tile 内部；external=接口时序，可能需要上下游协同。</div></div><div class="card"><div class="k">Issue Cluster</div><div class="s">scope + class + setup/hold + path_group，用于合并 100+ corner 的重复暴露。</div></div><div class="card"><div class="k">Snapshots</div><div class="s">每 10 分钟生成独立 snapshot，latest.html 指向最新。</div></div></div></section>
 </div>
-<script id="statusData" type="application/json">{status_json}</script><script>{JS_SORT_FILTER}
-const STATUSES=JSON.parse(document.getElementById('statusData').textContent); const byTile=Object.fromEntries(STATUSES.map(x=>[x.tile,x]));
+<script>{JS_SORT_FILTER}
 function filterRows(){{ const g=document.getElementById('fGroup').value,p=document.getElementById('fPriority').value,d=document.getElementById('fData').value,q=document.getElementById('fSearch').value.toLowerCase(); document.querySelectorAll('#tileTable tbody tr').forEach(r=>{{let ok=true;if(g&&r.dataset.group!==g)ok=false;if(p&&r.dataset.priority!==p)ok=false;if(d&&r.dataset.data!==d)ok=false;if(q&&!r.innerText.toLowerCase().includes(q))ok=false;r.style.display=ok?'':'none';}});}}
 function filterGroup(g){{document.getElementById('fGroup').value=g;filterRows();}}
 ['fGroup','fPriority','fData','fSearch'].forEach(id=>{{document.getElementById(id).addEventListener('input',filterRows);document.getElementById(id).addEventListener('change',filterRows);}});
-function cls(v){{if(['P0','RED','BLOCKING','恶化','MISSING','PARSE_FAIL'].includes(v))return'red';if(['P1','ORANGE','混合','SUSPECT','NOT_CLEAN'].includes(v))return'orange';if(['P2','YELLOW'].includes(v))return'yellow';if(['P3','GRAY','UNKNOWN','无对比','不可比较','持平'].includes(v))return'gray';if(['OK','VALID','GREEN','改善','CLEAN'].includes(v))return'green';return'blue';}}
-function bd(v){{return `<span class="badge ${{cls(v)}}">${{v}}</span>`}} function risk(s){{return `<div class="risk"><b>${{s}}</b><span class="bar"><i style="width:${{s}}%;background:${{s>=80?'#dc2626':s>=55?'#ea580c':s>=30?'#ca8a04':'#16a34a'}}"></i></span></div>`}}
-function showMini(tile){{const s=byTile[tile];document.getElementById('miniBody').innerHTML=`<div class="kv"><div>Group / Leader</div><div><b>${{s.group}}</b> / ${{s.group_leader}}</div><div>Tile / Owner</div><div><b>${{s.tile}}</b> / ${{s.owner}}</div><div>Data / Priority / Signoff</div><div>${{bd(s.data)}} ${{bd(s.priority)}} ${{bd(s.signoff)}}</div><div>Risk / Delta</div><div>${{risk(s.risk_score)}} ${{bd(s.delta)}}</div><div>Primary Issue</div><div>${{s.primary_issue}}</div><div>Corner Distribution</div><div>${{s.corner_distribution}}</div><div>Version</div><div class="mono">${{s.selected_version}}</div><div>Detail</div><div><a class="link" href="${{s.detail_href}}">Open Full Tile Detail</a></div></div>`;}}
-if(STATUSES.length) showMini(STATUSES[0].tile);
 </script></body></html>"""
     (snapshot_dir / "index.html").write_text(html_doc, encoding="utf-8")
 
@@ -1280,7 +1486,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
     ensure_dir(tile_dir)
     issue_trs = []
     for c in clusters:
-        issue_trs.append(f"<tr><td>{html_escape(c.timing_scope)}</td><td>{html_escape(c.corner_class)}</td><td>{html_escape(c.check_type)}</td><td>{html_escape(c.path_group)}</td><td>{badge(c.severity)}</td><td>{c.corners}</td><td class='mono'>{'' if c.worst_wns is None else f'{c.worst_wns:.3f}'}</td><td class='mono'>{'' if c.worst_tns is None else f'{c.worst_tns:.3f}'}</td><td class='mono'>{c.max_num}</td><td>{badge(c.delta_status)}</td><td>{html_escape(c.delta_detail)}</td><td class='mono'>{html_escape(c.rep_corner)}</td></tr>")
+        issue_trs.append(f"<tr><td>{html_escape(c.timing_scope)}</td><td>{html_escape(c.corner_class)}</td><td>{html_escape(c.check_type)}</td><td>{html_escape(c.path_group)}</td><td>{badge(c.severity)}</td><td>{c.corners}</td><td class='mono'>{fmt_float4(c.worst_wns)}</td><td class='mono'>{fmt_float4(c.worst_tns)}</td><td class='mono'>{c.max_num}</td><td>{badge(c.delta_status)}</td><td>{html_escape(c.delta_detail)}</td><td class='mono'>{html_escape(c.rep_corner)}</td></tr>")
     rep_trs = []
     # representative rows: primary, gc top, external top, func setup/hold top
     reps: List[Tuple[str, IssueCluster]] = []
@@ -1294,10 +1500,10 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
             if c and all(c.issue_key != e.issue_key for _, e in reps):
                 reps.append((name, c))
     for name, c in reps:
-        rep_trs.append(f"<tr><td>{html_escape(name)}</td><td>{html_escape(c.corner_class + ' ' + c.check_type)}</td><td>{html_escape(c.issue_key)}</td><td class='mono'>{html_escape(c.rep_corner)}</td><td>{badge(c.severity)}</td><td class='mono'>{'' if c.worst_wns is None else f'{c.worst_wns:.3f}'}</td><td class='mono'>{'' if c.worst_tns is None else f'{c.worst_tns:.3f}'}</td><td class='mono'>{c.max_num}</td><td>{badge(c.delta_status)}</td></tr>")
+        rep_trs.append(f"<tr><td>{html_escape(name)}</td><td>{html_escape(c.corner_class + ' ' + c.check_type)}</td><td>{html_escape(c.issue_key)}</td><td class='mono'>{html_escape(c.rep_corner)}</td><td>{badge(c.severity)}</td><td class='mono'>{fmt_float4(c.worst_wns)}</td><td class='mono'>{fmt_float4(c.worst_tns)}</td><td class='mono'>{c.max_num}</td><td>{badge(c.delta_status)}</td></tr>")
     rc_trs = []
     for r in representative_rows or []:
-        rc_trs.append(f"<tr><td>{html_escape(r.check_type)}</td><td class='mono'>{html_escape(r.corner)}</td><td>{html_escape(r.path_group)}</td><td>{badge(r.severity)}</td><td class='mono'>{'' if r.wns is None else f'{r.wns:.3f}'}</td><td class='mono'>{'' if r.tns is None else f'{r.tns:.3f}'}</td><td class='mono'>{'' if r.num is None else r.num}</td><td class='mono'>{fmt_delta_float(r.delta_wns)}</td><td class='mono'>{fmt_delta_int(r.delta_num)}</td><td>{badge(r.delta_status)}</td><td>{html_escape(r.select_reason)}</td></tr>")
+        rc_trs.append(f"<tr><td>{html_escape(r.check_type)}</td><td class='mono'>{html_escape(r.corner)}</td><td>{html_escape(r.path_group)}</td><td>{badge(r.severity)}</td><td class='mono'>{fmt_float4(r.wns)}</td><td class='mono'>{fmt_float4(r.tns)}</td><td class='mono'>{'' if r.num is None else r.num}</td><td class='mono'>{fmt_delta_float(r.delta_wns)}</td><td class='mono'>{fmt_delta_int(r.delta_num)}</td><td>{badge(r.delta_status)}</td><td>{html_escape(r.select_reason)}</td></tr>")
     prev_by_key = {(r.corner, r.path_group, r.check_type): r for r in (prev_timing_rows or [])}
     timing_groups = sorted({r.path_group for r in timing_rows})
     timing_group_options = "".join(f'<option value="{html_escape(g)}">{html_escape(g)}</option>' for g in timing_groups)
@@ -1308,7 +1514,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
         prev = prev_by_key.get((r.corner, r.path_group, r.check_type))
         delta_wns = None if prev is None else r.wns - prev.wns
         delta_num = None if prev is None else r.num - prev.num
-        timing_trs.append(f"<tr data-check='{html_escape(r.check_type)}' data-class='{html_escape(r.corner_class)}' data-scope='{html_escape(r.timing_scope)}' data-sev='{html_escape(r.severity)}' data-group='{html_escape(r.path_group)}'><td>{html_escape(r.check_type)}</td><td>{html_escape(r.corner_class)}</td><td>{html_escape(r.timing_scope)}</td><td class='mono'>{html_escape(r.corner)}</td><td>{html_escape(r.path_group)}</td><td>{badge(r.severity)}</td><td>{badge(r.acceptance)}</td><td class='mono'>{r.wns:.3f}</td><td class='mono'>{r.tns:.3f}</td><td class='mono'>{r.num}</td><td class='mono'>{fmt_delta_float(delta_wns)}</td><td class='mono'>{fmt_delta_int(delta_num)}</td><td>{html_escape(r.trigger_rule)}</td><td class='mono'>{r.source_line}</td><td class='mainissue'>{html_escape(r.raw)}</td></tr>")
+        timing_trs.append(f"<tr data-check='{html_escape(r.check_type)}' data-class='{html_escape(r.corner_class)}' data-scope='{html_escape(r.timing_scope)}' data-sev='{html_escape(r.severity)}' data-group='{html_escape(r.path_group)}'><td>{html_escape(r.check_type)}</td><td>{html_escape(r.corner_class)}</td><td>{html_escape(r.timing_scope)}</td><td class='mono'>{html_escape(r.corner)}</td><td>{html_escape(r.path_group)}</td><td>{badge(r.severity)}</td><td>{badge(r.acceptance)}</td><td class='mono'>{fmt_float4(r.wns)}</td><td class='mono'>{fmt_float4(r.tns)}</td><td class='mono'>{r.num}</td><td class='mono'>{fmt_delta_float(delta_wns)}</td><td class='mono'>{fmt_delta_int(delta_num)}</td><td>{html_escape(r.trigger_rule)}</td><td class='mono'>{r.source_line}</td><td class='mainissue'>{html_escape(r.raw)}</td></tr>")
     drv_summary_trs = []
     clock_drv_summary_trs = []
     for d in drv_type_rows or []:
@@ -1326,7 +1532,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
     ver_trs = []
     for v in sorted(versions, key=lambda x: x.version_sort_key):
         selected = "SELECTED" if v.version == status.selected_version else "PREVIOUS" if v.version == status.previous_version else "FOUND"
-        ver_trs.append(f"<tr><td class='mono'>{html_escape(v.version)}</td><td>{badge(v.quality_status)}</td><td>{html_escape(v.quality_reason)}</td><td>{v.corner_count}</td><td>{v.timing_rows}</td><td>{v.drv_rows}</td><td class='mono'>{'' if v.worst_wns is None else f'{v.worst_wns:.3f}'}</td><td>{v.max_num}</td><td>{v.fail_corner_count}</td><td>{badge(selected)}</td><td class='mono'>{report_path_link(v.report_path, 'pt.rpt')}</td></tr>")
+        ver_trs.append(f"<tr><td class='mono'>{html_escape(v.version)}</td><td>{badge(v.quality_status)}</td><td>{html_escape(v.quality_reason)}</td><td>{v.corner_count}</td><td>{v.timing_rows}</td><td>{v.drv_rows}</td><td class='mono'>{fmt_float4(v.worst_wns)}</td><td>{v.max_num}</td><td>{v.fail_corner_count}</td><td>{badge(selected)}</td><td class='mono'>{report_path_link(v.report_path, 'pt.rpt')}</td></tr>")
     score_trs = [f"<tr><td>{html_escape(r[0])}</td><td class='mono'>{html_escape(r[1])}</td><td>{html_escape(r[2])}</td></tr>" for r in score_rows]
     html_doc = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{html_escape(status.tile)} Detail</title><style>{CSS}</style></head><body><div class="shell">
 <div class="top"><div><div class="eyebrow">Tile Detail · {html_escape(status.group)}</div><h1>{html_escape(status.tile)}</h1><div class="sub">Group: <b>{html_escape(status.group)}</b> / Leader: <b>{html_escape(status.group_leader)}</b> / Owner: <b>{html_escape(status.owner)}</b><br/>Snapshot: <b>{html_escape(snapshot_dir.name)}</b> · <a class="link" href="../index.html">Back to Main Dashboard</a></div></div></div>
@@ -1680,6 +1886,121 @@ max_cap pt_func_tt0p75v85c_setup 6
     print(f"Sample written under: {base}")
     print("Run: python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml")
 
+# ----------------------------- Parse debug -----------------------------
+
+def debug_parse_report_text(report_path: Path, cfg: Dict[str, Any], max_events: int = 120) -> str:
+    path = Path(report_path)
+    out = [f"report: {path}"]
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except Exception as e:
+        return "\n".join(out + [f"read_error: {e}"])
+    out.append(f"line_count: {len(lines)}")
+    section = ""
+    timing_path_groups: List[str] = []
+    drv_types: List[str] = []
+    events = 0
+
+    def emit(msg: str) -> None:
+        nonlocal events
+        if events < max_events:
+            out.append(msg)
+        events += 1
+
+    for i, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        low = stripped.lower()
+        if "pt_timing_status" in low:
+            section = "timing"
+            timing_path_groups = []
+            drv_types = []
+            emit(f"L{i}: SECTION timing")
+            continue
+        if "drv_detail_summary" in low:
+            section = "drv"
+            timing_path_groups = []
+            drv_types = []
+            emit(f"L{i}: SECTION drv")
+            continue
+        if is_separator_line(stripped):
+            continue
+        if "|" not in stripped:
+            if section:
+                emit(f"L{i}: non_pipe_in_{section}: {stripped[:160]}")
+            continue
+        cells = split_row(stripped)
+        lcells = [header_key(c) for c in cells]
+        if section == "timing":
+            if "target_name" in lcells:
+                target_idx = lcells.index("target_name")
+                after = lcells[target_idx + 1:]
+                if any(x in {"wns", "tns", "num"} for x in after):
+                    emit(f"L{i}: timing metric header cells={cells[:12]}")
+                else:
+                    timing_path_groups = [c for c in cells[target_idx + 1:] if c]
+                    emit(f"L{i}: timing_path_groups: {timing_path_groups}")
+                continue
+            if timing_path_groups and cells and numeric_token(cells[0]) is None:
+                if not any(x in {"wns", "tns", "num"} for x in lcells):
+                    before = list(timing_path_groups)
+                    extend_header_names(timing_path_groups, cells, {"index", "target_name", "wns", "tns", "num"})
+                    if timing_path_groups != before:
+                        emit(f"L{i}: timing_path_groups extended: {timing_path_groups}")
+                else:
+                    emit(f"L{i}: timing metric header cells={cells[:12]}")
+                continue
+            if timing_path_groups:
+                parsed = parse_timing_table_row("debug_tile", "debug_version", stripped, i, timing_path_groups, cfg)
+                emit(f"L{i}: timing data cells={len(cells)} parsed_rows={len(parsed)} first_cells={cells[:8]}")
+                continue
+            emit(f"L{i}: timing pipe skipped: path_groups_not_ready cells={cells[:8]}")
+            continue
+        if section == "drv":
+            if "target_name" in lcells:
+                target_idx = lcells.index("target_name")
+                drv_types = [c for c in cells[target_idx + 1:] if c]
+                emit(f"L{i}: drv_types: {drv_types}")
+                continue
+            if drv_types and cells and numeric_token(cells[0]) is None:
+                before = list(drv_types)
+                extend_header_names(drv_types, cells, {"index", "target_name"})
+                if drv_types != before:
+                    emit(f"L{i}: drv_types extended: {drv_types}")
+                continue
+            if drv_types:
+                parsed_drv = parse_drv_table_row("debug_tile", "debug_version", stripped, i, drv_types, cfg)
+                emit(f"L{i}: drv data cells={len(cells)} parsed_rows={len(parsed_drv)} first_cells={cells[:8]}")
+                continue
+            emit(f"L{i}: drv pipe skipped: drv_types_not_ready cells={cells[:8]}")
+            continue
+        emit(f"L{i}: pipe outside section cells={cells[:8]}")
+
+    if events > max_events:
+        out.append(f"... truncated {events - max_events} debug events; rerun with --max-events {events}")
+    info = ReportInfo(
+        tile="debug_tile",
+        group="debug",
+        group_leader="debug",
+        owner="debug",
+        version_id=path.parent.name,
+        version_sort_key=path.parent.name,
+        version_time="",
+        report_path=str(path),
+        rel_report_path=str(path),
+        mtime=path.stat().st_mtime if path.exists() else 0.0,
+    )
+    timing, drv, summary = parse_report(info, cfg)
+    out.append(f"parse_result: timing_rows={len(timing)} drv_rows={len(drv)} quality={summary.quality_status} reason={summary.quality_reason}")
+    if timing:
+        r = timing[0]
+        out.append(f"first_timing: line={r.source_line} corner={r.corner} path_group={r.path_group} wns={fmt_float4(r.wns)} tns={fmt_float4(r.tns)} num={r.num}")
+    if drv:
+        d = drv[0]
+        out.append(f"first_drv: line={d.source_line} corner={d.corner} drv_type={d.drv_type} count={d.count}")
+    return "\n".join(out)
+
 # ----------------------------- CLI -----------------------------
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -1690,9 +2011,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_run.add_argument("--archive", action="store_true", help="also freeze this run under reports/snapshots/<timestamp>")
     p_init = sub.add_parser("init-sample", help="write sample config/input files")
     p_init.add_argument("--out", default=".")
+    p_debug = sub.add_parser("debug-parse", help="print parser trace for one pt.rpt")
+    p_debug.add_argument("report")
+    p_debug.add_argument("--config", default="config/tile_eco_dashboard.yaml")
+    p_debug.add_argument("--max-events", type=int, default=120)
     args = ap.parse_args(argv)
     if args.cmd == "init-sample":
         write_sample(Path(args.out).resolve())
+        return 0
+    if args.cmd == "debug-parse":
+        cfg = load_config(args.config)
+        print(debug_parse_report_text(Path(args.report).resolve(), cfg, args.max_events))
         return 0
     if args.cmd == "run":
         cfg = load_config(args.config)

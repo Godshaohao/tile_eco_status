@@ -59,10 +59,23 @@ soc,Leader_SOC,soc_bus,Owner_C
 2. 修改 `config/tile_eco_dashboard.yaml`：
 
 ```yaml
+policy_file: tile_eco_policy.yaml
 input:
   tile_root: /path/to/tile_runs
   tile_list: config/tile.list
 ```
+
+如果要调整 risk/priority 的权重、分数段、DRV 阈值或 timing 阈值，改 `config/tile_eco_policy.yaml`。主脚本会在读取 dashboard config 时自动合并这个 policy 文件。
+
+临时不关心某个评分因素时，可以在 policy 文件里关闭对应 `enabled`。例如不让 GC 特殊 corner 影响排序分和 priority override：
+
+```yaml
+risk_score:
+  gc_special:
+    enabled: false
+```
+
+关闭评分因素只影响 risk/priority 排序，不会隐藏 detail 页面里的原始 timing/DRV 数据。
 
 3. 运行：
 
@@ -86,7 +99,7 @@ python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml --ar
 
 ### 1. Group 是一级管理对象
 
-主 HTML 包含 Project Summary、Group Board、Tile Worklist。Group leader 不需要单独页面，在主 HTML 用 Group Board 和 group filter 完成。
+主 HTML 包含 Project Summary、Group Board、Tile Worklist。Group leader 不需要单独页面，在主 HTML 用 Group Board 和 group filter 完成；点击 tile 名直接进入该 tile 的 detail HTML。
 
 ### 2. 每个 tile 一个独立 HTML
 

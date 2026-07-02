@@ -1,6 +1,7 @@
 project:
   name: Tile ECO 当前状态看板
   review_mode: closure_tracking
+policy_file: tile_eco_policy.yaml
 input:
   tile_root: sample_input
   tile_list: config/tile.list

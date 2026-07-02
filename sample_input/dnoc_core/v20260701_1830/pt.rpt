@@ -1,14 +1,25 @@
-pt_timing_status
-check corner path_group WNS TNS NUM
-hold pt_func_ffgnp0p715v0c_cworst0c_hold reg2reg -0.118 -18.42 1840
-hold pt_gc_ffgnp0p715v0c_cworst0c_hold reg2reg -0.064 -4.80 410
-setup pt_func_ssgnp0p675v125c_cworst125c_setup reg2rams -0.027 -1.22 138
-hold pt_scan_ffgnp0p715v0c_hold reg2reg -0.031 -2.90 510
-setup pt_func_tt0p75v85c_reg2out_setup reg2out -0.142 -24.00 42
+drv_detail_summary:
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | clk_tran | data_tran | clk_double_switch | noise_all_vio |
+max_cap | max_fanout | min_period | min_pulse_width | noise_height | clock_noise_height | non_clk | Not_Annotated |
+data_deltaDelay| clk_deltaDelay |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_ffgnp0p715v0c_cbest0c_hold           | 86       | 0         | 0                 | 0             | 0       | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 0               | 0              |
+|     2 | pt_gc_ffgnp0p715v0c_cworst0c_hold            | 0        | 0         | 0                 | 0             | 0       | 0          | NA         | NA              | 0            | 6                  | 0       | 0             | 0               | 0              |
+|     3 | pt_func_ssgnp0p675v125c_cworst125c_setup     | 0        | 0         | 0                 | 0             | 14      | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 0               | 0              |
+|     4 | pt_func_ffgnp0p715v0c_rcworst0c_hold         | 0        | 0         | 0                 | 0             | 0       | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 2               | 0              |
 
-drv_detail_summary
-drv_type corner count
-clk_tran pt_func_ffgnp0p715v0c_cworst0c_hold 86
-clock_noise_height pt_gc_ffgnp0p715v0c_cworst0c_hold 6
-max_cap pt_func_ssgnp0p675v125c_cworst125c_setup 14
-non_clk pt_scan_ffgnp0p715v0c_hold 8
+pt_timing_status
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | reg2reg |
+reg2cgate |
+reg2rams | rams2reg | rep_reg2reg
+| clock_gating_default |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | WNS     | TNS      | NUM  | WNS    | TNS    | NUM | WNS     | TNS     | NUM | WNS    | TNS    | NUM | WNS    | TNS    | NUM | WNS | TNS | NUM |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_ffgnp0p715v0c_cbest0c_hold           | -0.0038 | -0.0056  | 3    | 0.0095 | 0.0000 | 0   | 0.0009  | 0.0000  | 0   | 0.0556 | 0.0000 | 0   | 0.0105 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     2 | pt_func_ffgnp0p715v0c_cworst0c_hold          | -0.0047 | -0.0084  | 4    | 0.0094 | 0.0000 | 0   | 0.0192  | 0.0000  | 0   | 0.0343 | 0.0000 | 0   | 0.0111 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     3 | pt_gc_ffgnp0p715v0c_cworst0c_hold            | -0.0640 | -4.8000  | 410  | 0.0040 | 0.0000 | 0   | -0.0100 | -0.5000 | 7   | 0.0200 | 0.0000 | 0   | 0.0060 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     4 | pt_func_ssgnp0p675v125c_cworst125c_setup     | -0.0014 | -0.0000  | 0    | 0.0255 | 0.0000 | 0   | -0.0270 | -1.2200 | 138 | 0.0173 | 0.0000 | 0   | 0.0626 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     5 | pt_func_tt0p75v85c_reg2out_setup             | -0.0020 | -0.0010  | 1    | 0.0180 | 0.0000 | 0   | 0.0040  | 0.0000  | 0   | 0.0300 | 0.0000 | 0   | -0.1420| -24.000| 42  | 0.0 | 0.0 | 0.0 |
