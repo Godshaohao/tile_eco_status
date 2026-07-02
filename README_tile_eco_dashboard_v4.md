@@ -14,7 +14,8 @@ reports/
   latest.html
   history.html
   manifest.csv
-  snapshots/<YYYYMMDD_HHMM>/
+  run_metrics.csv
+  latest/
     index.html
     data/
       tile_report_discovery.csv
@@ -27,6 +28,14 @@ reports/
       tile_risk_score.csv
     tile/
       <tile>.html
+  daily/<YYYYMMDD>/
+    index.html
+    data/
+    tile/
+  snapshots/<YYYYMMDD_HHMM>/   # 仅 --archive 手动冻结时生成
+    index.html
+    data/
+    tile/
 ```
 
 ## 快速测试
@@ -61,10 +70,16 @@ input:
 python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml
 ```
 
-4. 每 10 分钟刷新：
+4. 每 10 分钟刷新当前状态：
 
 ```bash
 */10 * * * * cd /path/to/work && python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml
+```
+
+5. 需要冻结重大节点证据时手动 archive：
+
+```bash
+python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml --archive
 ```
 
 ## 关键逻辑
@@ -107,26 +122,35 @@ other 未识别
 
 `gc` 优先级高于 `scan/func`，避免特殊 corner 被普通 func 分类吞掉。
 
-### 5. latest 与历史保留
+### 5. latest、daily 与历史保留
 
-每次运行生成固定 snapshot，并更新：
+默认模式是 `daily_latest`。每次运行只刷新当前视图，并保留当天最终 HTML：
 
 ```text
-reports/latest.html -> 最新 snapshot
-reports/history.html -> 历史索引
-reports/manifest.csv -> 历史 CSV 索引
+reports/latest.html -> latest/index.html
+reports/latest/ -> 当前最新状态，每 10 分钟覆盖
+reports/daily/<YYYYMMDD>/ -> 当天报告，每 10 分钟覆盖；跨天后自然成为当天最终报告
+reports/history.html -> 只列 daily 每天一份 HTML
+reports/manifest.csv -> 每天一行，重复运行覆盖当天行
+reports/run_metrics.csv -> 每次运行追加轻量汇总指标
 ```
 
-历史 snapshot 内的 tile detail 链接相对当前 snapshot，不会误跳到 latest。
+默认不再保留每 10 分钟一份完整 HTML snapshot。只有显式 `--archive` 时才写入：
+
+```text
+reports/snapshots/<YYYYMMDD_HHMM>/
+```
+
+适合在重大 ECO 节点、signoff review 前、发给领导前手动冻结证据。
 
 ## 如果没有解析到 timing rows
 
 先检查：
 
 ```bash
-cat reports/snapshots/<snapshot>/data/tile_report_discovery.csv
-cat reports/snapshots/<snapshot>/data/tile_version_quality.csv
-cat reports/snapshots/<snapshot>/data/tile_timing_long.csv
+cat reports/latest/data/tile_report_discovery.csv
+cat reports/latest/data/tile_version_quality.csv
+cat reports/latest/data/tile_timing_long.csv
 ```
 
 常见原因：
@@ -137,4 +161,3 @@ cat reports/snapshots/<snapshot>/data/tile_timing_long.csv
 3. pt.rpt 里没有纯数字 WNS/TNS/NUM 三列
 4. corner 名称不含 func/scan/gc/pt_，需要补 classification 规则
 ```
-

@@ -147,6 +147,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "output": {
         "report_root": "reports",
         "snapshot_id": "auto",
+        "retention_mode": "daily_latest",
+        "archive": False,
         "auto_refresh_seconds": 600,
         "keep_latest_copy": False,
         "write_history": True,
@@ -1348,43 +1350,86 @@ def safe_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
 
 
-def write_latest_and_history(report_root: Path, snapshot_id: str, statuses: List[TileStatus], group_rows: List[Dict[str, Any]], cfg: Dict[str, Any]) -> None:
-    latest = report_root / "latest.html"
-    latest.write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=snapshots/{snapshot_id}/index.html"><a href="snapshots/{snapshot_id}/index.html">Open latest report</a>', encoding="utf-8")
-    manifest_csv = report_root / "manifest.csv"
-    existed = manifest_csv.exists()
-    row = {
-        "snapshot_id": snapshot_id,
-        "datetime": dt.datetime.now().isoformat(timespec="seconds"),
-        "path": f"snapshots/{snapshot_id}/index.html",
+def replace_dir(src: Path, dst: Path) -> None:
+    if dst.exists():
+        shutil.rmtree(dst)
+    ensure_dir(dst.parent)
+    shutil.copytree(src, dst)
+
+
+def report_metrics(timestamp: str, statuses: List[TileStatus], group_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    worst_group = max(group_rows, key=lambda g: g["worst_risk"])["group"] if group_rows else "-"
+    worst_tile_status = max(statuses, key=lambda s: s.risk_score) if statuses else None
+    return {
+        "timestamp": timestamp,
+        "date": timestamp.split("_")[0],
         "total_tiles": len(statuses),
         "p0": sum(1 for s in statuses if s.priority == "P0"),
         "p1": sum(1 for s in statuses if s.priority == "P1"),
+        "p2": sum(1 for s in statuses if s.priority == "P2"),
+        "p3": sum(1 for s in statuses if s.priority == "P3"),
+        "ok": sum(1 for s in statuses if s.priority == "OK"),
         "blocking": sum(1 for s in statuses if s.signoff == "BLOCKING"),
         "data_issue": sum(1 for s in statuses if s.data != "VALID"),
         "gc_red": sum(1 for s in statuses if "GC RED" in s.corner_distribution),
         "external": sum(1 for s in statuses if "external" in s.primary_issue),
-        "worst_group": max(group_rows, key=lambda g: g["worst_risk"])["group"] if group_rows else "-",
-        "worst_tile": max(statuses, key=lambda s: s.risk_score).tile if statuses else "-",
+        "clock_drv": sum(1 for s in statuses if s.drv_focus.startswith("CLK") and "OK" not in s.drv_focus),
+        "worst_group": worst_group,
+        "worst_tile": worst_tile_status.tile if worst_tile_status else "-",
+        "worst_risk": worst_tile_status.risk_score if worst_tile_status else 0,
     }
-    ensure_dir(manifest_csv.parent)
-    with manifest_csv.open("a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(row.keys()))
+
+
+def append_run_metrics(report_root: Path, metrics: Dict[str, Any]) -> None:
+    metrics_csv = report_root / "run_metrics.csv"
+    existed = metrics_csv.exists()
+    with metrics_csv.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(metrics.keys()))
         if not existed:
             writer.writeheader()
-        writer.writerow(row)
-    # history page
-    rows = []
-    try:
+        writer.writerow(metrics)
+
+
+def upsert_daily_manifest(report_root: Path, metrics: Dict[str, Any]) -> List[Dict[str, Any]]:
+    manifest_csv = report_root / "manifest.csv"
+    fields = [
+        "date", "timestamp", "path", "total_tiles", "p0", "p1", "blocking",
+        "data_issue", "gc_red", "external", "clock_drv", "worst_group",
+        "worst_tile", "worst_risk",
+    ]
+    rows: List[Dict[str, Any]] = []
+    if manifest_csv.exists():
         with manifest_csv.open("r", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                rows.append(r)
-    except Exception:
-        rows = []
+            rows = [{k: r.get(k, "") for k in fields} for r in csv.DictReader(f) if r.get("date")]
+    row = {k: metrics.get(k, "") for k in fields}
+    row["path"] = f"daily/{metrics['date']}/index.html"
+    replaced = False
+    for idx, existing in enumerate(rows):
+        if existing.get("date") == row["date"]:
+            rows[idx] = row
+            replaced = True
+            break
+    if not replaced:
+        rows.append(row)
+    rows.sort(key=lambda r: r.get("date", ""))
+    with manifest_csv.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return rows
+
+
+def write_latest_and_history(report_root: Path, snapshot_id: str, statuses: List[TileStatus], group_rows: List[Dict[str, Any]], cfg: Dict[str, Any]) -> None:
+    latest = report_root / "latest.html"
+    latest.write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=latest/index.html"><a href="latest/index.html">Open latest report</a>', encoding="utf-8")
+    metrics = report_metrics(snapshot_id, statuses, group_rows)
+    ensure_dir(report_root)
+    append_run_metrics(report_root, metrics)
+    rows = upsert_daily_manifest(report_root, metrics)
     trs = []
     for r in reversed(rows[-200:]):
-        trs.append(f"<tr><td class='mono'>{html_escape(r.get('snapshot_id'))}</td><td>{html_escape(r.get('datetime'))}</td><td>{r.get('total_tiles')}</td><td>{badge('P0')} {r.get('p0')}</td><td>{badge('P1')} {r.get('p1')}</td><td>{badge('BLOCKING')} {r.get('blocking')}</td><td>{html_escape(r.get('worst_group'))}</td><td>{html_escape(r.get('worst_tile'))}</td><td><a class='link' href='{html_escape(r.get('path'))}'>Open</a></td></tr>")
-    hist = f"<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><title>Tile ECO History</title><style>{CSS}</style></head><body><div class='shell'><div class='top'><div><div class='eyebrow'>Tile ECO · History</div><h1>历史报告</h1><div class='sub'><a class='link' href='latest.html'>Open Latest</a></div></div></div><section class='panel'>{table_html(['Snapshot','Datetime','Tiles','P0','P1','Blocking','Worst Group','Worst Tile','Link'], trs)}</section></div><script>{JS_SORT_FILTER}</script></body></html>"
+        trs.append(f"<tr><td class='mono'>{html_escape(r.get('date'))}</td><td class='mono'>{html_escape(r.get('timestamp'))}</td><td>{r.get('total_tiles')}</td><td>{badge('P0')} {r.get('p0')}</td><td>{badge('P1')} {r.get('p1')}</td><td>{badge('BLOCKING')} {r.get('blocking')}</td><td>{html_escape(r.get('worst_group'))}</td><td>{html_escape(r.get('worst_tile'))}</td><td>{html_escape(r.get('worst_risk'))}</td><td><a class='link' href='{html_escape(r.get('path'))}'>Open</a></td></tr>")
+    hist = f"<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><title>Tile ECO History</title><style>{CSS}</style></head><body><div class='shell'><div class='top'><div><div class='eyebrow'>Tile ECO · History</div><h1>每日历史报告</h1><div class='sub'><a class='link' href='latest.html'>Open Latest</a> · 每天只保留一份 HTML；10 分钟趋势见 run_metrics.csv。</div></div></div><section class='panel'>{table_html(['Date','Last Update','Tiles','P0','P1','Blocking','Worst Group','Worst Tile','Worst Risk','Link'], trs)}</section></div><script>{JS_SORT_FILTER}</script></body></html>"
     (report_root / "history.html").write_text(hist, encoding="utf-8")
 
 # ----------------------------- main pipeline -----------------------------
@@ -1396,7 +1441,10 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
     snapshot_id = cfg["output"].get("snapshot_id")
     if not snapshot_id or snapshot_id == "auto":
         snapshot_id = now_snapshot_id()
-    snapshot_dir = report_root / "snapshots" / snapshot_id
+    date_id = snapshot_id.split("_")[0]
+    latest_dir = report_root / "latest"
+    daily_dir = report_root / "daily" / date_id
+    archive_dir = report_root / "snapshots" / snapshot_id
     tmp_dir = report_root / ".building" / snapshot_id
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
@@ -1547,13 +1595,15 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
         prev_timing = timing_by.get((s.tile, s.previous_version), []) if s.previous_version and s.previous_version != "-" else []
         write_tile_html(tmp_dir, cfg, s, clusters_by_tile.get(s.tile, []), timing_by.get((s.tile, s.selected_version), []), drv_by.get((s.tile, s.selected_version), []), vers_by_tile.get(s.tile, []), score_by_tile.get(s.tile, []), prev_timing_rows=prev_timing, selection=selection_by_tile.get(s.tile), representative_rows=representative_by_tile.get(s.tile, []), drv_type_rows=drv_type_by_tile.get(s.tile, []))
 
-    # Commit atomically-ish
-    if snapshot_dir.exists():
-        shutil.rmtree(snapshot_dir)
-    ensure_dir(snapshot_dir.parent)
-    shutil.move(str(tmp_dir), str(snapshot_dir))
+    # Publish current views. latest/ and daily/YYYYMMDD/ are refreshed in place;
+    # snapshots/ is reserved for explicit manual archive runs.
+    replace_dir(tmp_dir, latest_dir)
+    replace_dir(tmp_dir, daily_dir)
+    if cfg.get("output", {}).get("archive", False):
+        replace_dir(tmp_dir, archive_dir)
+    shutil.rmtree(tmp_dir)
     write_latest_and_history(report_root, snapshot_id, statuses, group_rows, cfg)
-    return snapshot_dir
+    return latest_dir
 
 # ----------------------------- sample init -----------------------------
 
@@ -1576,6 +1626,8 @@ input:
 output:
   report_root: reports
   snapshot_id: auto
+  retention_mode: daily_latest
+  archive: false
   auto_refresh_seconds: 600
 discover:
   report_glob:
@@ -1635,6 +1687,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_run = sub.add_parser("run", help="build dashboard")
     p_run.add_argument("--config", default="config/tile_eco_dashboard.yaml")
+    p_run.add_argument("--archive", action="store_true", help="also freeze this run under reports/snapshots/<timestamp>")
     p_init = sub.add_parser("init-sample", help="write sample config/input files")
     p_init.add_argument("--out", default=".")
     args = ap.parse_args(argv)
@@ -1643,9 +1696,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if args.cmd == "run":
         cfg = load_config(args.config)
+        if args.archive:
+            cfg = deep_merge(cfg, {"output": {"archive": True}})
         snap = build_dashboard(cfg)
-        print(f"Generated snapshot: {snap}")
-        print(f"Open latest: {snap.parents[1] / 'latest.html'}")
+        print(f"Generated report: {snap}")
+        print(f"Open latest: {snap.parent / 'latest.html'}")
         return 0
     return 1
 

@@ -7,6 +7,8 @@ input:
 output:
   report_root: reports
   snapshot_id: auto
+  retention_mode: daily_latest
+  archive: false
   auto_refresh_seconds: 600
 discover:
   report_glob:
