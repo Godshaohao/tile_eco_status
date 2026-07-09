@@ -1,7 +1,8 @@
-snapshot_id,datetime,path,total_tiles,p0,p1,blocking,data_issue,gc_red,external,worst_group,worst_tile
-test_20260701,2026-07-01T22:30:31,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
-test_20260701,2026-07-01T22:48:13,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
-test_20260701,2026-07-01T22:48:55,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
-test_20260701,2026-07-01T22:57:32,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
-test_20260701,2026-07-01T23:13:29,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
-test_20260701,2026-07-01T23:14:47,snapshots/test_20260701/index.html,2,0,1,1,0,0,1,dnoc,dnoc_core
+date,timestamp,path,total_tiles,p0,p1,blocking,data_issue,gc_red,external,clock_drv,worst_group,worst_tile,worst_risk
+20260702,20260702_1724,daily/20260702/index.html,2,0,1,2,0,0,0,1,dnoc,dnoc_core,76
+20260703,20260703_1037,daily/20260703/index.html,2,0,1,2,0,0,0,1,dnoc,dnoc_core,76
+20260704,20260704_1210,daily/20260704/index.html,6,0,1,3,0,0,0,1,dnoc,dnoc_core,65
+20260706,20260706_2240,daily/20260706/index.html,6,0,1,3,0,0,0,1,dnoc,dnoc_core,65
+20260707,20260707_2328,daily/20260707/index.html,6,0,1,3,0,0,0,1,dnoc,dnoc_core,65
+20260708,20260708_1541,daily/20260708/index.html,6,0,1,3,0,0,0,1,dnoc,dnoc_core,65
+20260709,20260709_1428,daily/20260709/index.html,6,0,1,3,0,0,0,1,dnoc,dnoc_core,65

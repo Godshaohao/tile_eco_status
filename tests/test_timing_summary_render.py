@@ -650,12 +650,12 @@ pt_timing_status
         self.assertNotIn('class="mono timing-cell timing-red"', index_html)
         self.assertNotIn("timing-red{color:#991b1b;background", index_html)
         self.assertNotIn("timing-green{color:#166534;background", index_html)
-        self.assertIn("dpc,dpc_ctrl,陈工,setup,pt_func_tt0p75v85c_setup", board_csv)
-        self.assertIn("soc,soc_bus,王工,setup,pt_func_ssgnp0p675v125c_reg2out_setup", board_csv)
+        self.assertIn("dpc,dpc_ctrl,陈工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup", board_csv)
+        self.assertIn("soc,soc_bus,王工,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675v125c_reg2out_setup", board_csv)
         self.assertNotIn("corner_rule", board_csv.splitlines()[0])
-        self.assertNotIn("tt75 setup", board_csv)
-        self.assertNotIn("ss675 setup", board_csv)
         self.assertNotIn("corner-label", index_html)
+        self.assertIn('<option value="*tt0p75v85c*setup*">*tt0p75v85c*setup*</option>', index_html)
+        self.assertIn('<option value="*ssgnp0p675*setup*">*ssgnp0p675*setup*</option>', index_html)
         self.assertIn('<span class="metric-number metric-red">-0.1800</span>', index_html)
         self.assertIn('<span class="metric-number metric-red">-62.0000</span>', index_html)
         self.assertIn('<span class="metric-number metric-red">210</span>', index_html)
@@ -679,7 +679,7 @@ pt_timing_status
         rows = board_csv.splitlines()[1:]
         self.assertGreaterEqual(len(rows), 6)
         self.assertTrue(rows[0].startswith("dnoc,dnoc_dma,李工,"))
-        self.assertIn("dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c", board_csv)
+        self.assertIn("dnoc,dnoc_core,张工,hold,*ffgnp0p715v0c*hold*,pt_func_ffgnp0p715v0c", board_csv)
         self.assertIn("soc,soc_bus,王工,", board_csv)
         self.assertIn("soc,soc_l3,赵工,", board_csv)
         self.assertIn('href="data/tile_configured_corner_board.csv"', index_html)
@@ -688,7 +688,7 @@ pt_timing_status
         self.assertIn("导出当前筛选", index_html)
         self.assertIn("exportFilteredTableCsv('configuredCornerTable'", index_html)
 
-    def test_configured_corner_board_prefers_rule_order_before_worst_corner(self):
+    def test_configured_corner_board_defaults_to_all_worst_and_falls_back_to_previous_configured_corner(self):
         statuses = [
             dash.TileStatus(
                 group="dnoc",
@@ -705,7 +705,7 @@ pt_timing_status
                 issue_count=1,
                 corner_distribution="-",
                 drv_focus="-",
-                selected_version="v1",
+                selected_version="v2",
                 previous_version="-",
                 report_path="pt.rpt",
                 detail_href="tile/dnoc_core.html",
@@ -713,34 +713,193 @@ pt_timing_status
         ]
         timing_by = {
             ("dnoc_core", "v1"): [
-                dash.TimingRow("dnoc_core", "v1", "pt_func_expected_setup", "func", "internal", "setup", "reg2reg", 0.0100, 0.0, 0, "GREEN", 1, "expected"),
-                dash.TimingRow("dnoc_core", "v1", "pt_func_expected_setup", "func", "internal", "setup", "rep_reg2reg", 0.0200, 0.0, 0, "GREEN", 1, "expected"),
-                dash.TimingRow("dnoc_core", "v1", "pt_func_worst_setup", "func", "internal", "setup", "reg2reg", -0.2000, -10.0, 99, "RED", 2, "worst"),
-                dash.TimingRow("dnoc_core", "v1", "pt_func_worst_setup", "func", "internal", "setup", "rep_reg2reg", -0.3000, -20.0, 199, "RED", 2, "worst"),
-            ]
+                dash.TimingRow("dnoc_core", "v1", "pt_func_expected_setup", "func", "internal", "setup", "reg2reg", -0.0500, -3.0, 5, "YELLOW", 1, "expected old"),
+            ],
+            ("dnoc_core", "v2"): [
+                dash.TimingRow("dnoc_core", "v2", "pt_func_current_green_setup", "func", "internal", "setup", "reg2reg", 0.0100, 0.0, 0, "GREEN", 1, "green"),
+                dash.TimingRow("dnoc_core", "v2", "pt_func_current_worst_setup", "func", "internal", "setup", "reg2reg", -0.2000, -10.0, 99, "RED", 2, "worst"),
+            ],
+        }
+        versions_by_tile = {
+            "dnoc_core": [
+                dash.VersionSummary("dnoc_core", "dnoc", "Leader_DNOC", "Owner_A", "v1", "1", "old.rpt", "VALID", "OK", 1, 1, 0, -0.0500, -3.0, 5, 1, 0, 0),
+                dash.VersionSummary("dnoc_core", "dnoc", "Leader_DNOC", "Owner_A", "v2", "2", "new.rpt", "VALID", "OK", 2, 2, 0, -0.2000, -10.0, 99, 1, 1, 0),
+            ],
         }
         cfg = dash.deep_merge(dash.DEFAULT_CONFIG, {
             "representative_corners": {
-                "board_path_groups": ["reg2reg", "rep_reg2reg"],
+                "board_path_groups": ["reg2reg"],
                 "group_rules": {
                     "dnoc": {
                         "setup": {
-                            "include": ["*expected_setup", "*_setup"],
+                            "label": "tt75 setup",
+                            "include": ["*expected_setup"],
                         }
                     }
                 },
             }
         })
 
+        rows = dash.build_configured_corner_board_rows(statuses, timing_by, cfg, versions_by_tile)
+
+        all_row = next(row for row in rows if row["corner_filter"] == "__all__")
+        self.assertEqual(all_row["corner"], "pt_func_current_worst_setup")
+        self.assertEqual(all_row["corner_status"], "CURRENT")
+        self.assertEqual(all_row["source_version"], "v2")
+        self.assertEqual(all_row["reg2reg"], "-0.2000 / -10.0000 / 99")
+
+        configured_row = next(row for row in rows if row["corner_filter"] == "*expected_setup")
+        self.assertEqual(configured_row["corner"], "pt_func_expected_setup")
+        self.assertEqual(configured_row["corner_status"], "FALLBACK_PREVIOUS")
+        self.assertEqual(configured_row["source_version"], "v1")
+        self.assertEqual(configured_row["reg2reg"], "-0.0500 / -3.0000 / 5")
+
+    def test_configured_corner_board_renders_fallback_and_missing_with_source_after_metrics(self):
+        statuses = [
+            dash.TileStatus("dnoc", "Leader_DNOC", "dnoc_core", "Owner_A", "VALID", "P1", 80, "RED", "BLOCKING", "无对比", "test", 1, "-", "-", "v2", "-", "pt.rpt", "tile/dnoc_core.html"),
+            dash.TileStatus("dnoc", "Leader_DNOC", "dnoc_aux", "Owner_B", "VALID", "P2", 50, "YELLOW", "NOT_CLEAN", "无对比", "test", 1, "-", "-", "v2", "-", "pt.rpt", "tile/dnoc_aux.html"),
+        ]
+        timing_by = {
+            ("dnoc_core", "v1"): [
+                dash.TimingRow("dnoc_core", "v1", "pt_func_expected_setup", "func", "internal", "setup", "reg2reg", -0.0500, -3.0, 5, "YELLOW", 1, "expected old"),
+                dash.TimingRow("dnoc_core", "v1", "pt_func_expected_setup", "func", "internal", "setup", "rep_reg2reg", -0.0600, -4.0, 6, "YELLOW", 2, "expected old"),
+            ],
+            ("dnoc_core", "v2"): [
+                dash.TimingRow("dnoc_core", "v2", "pt_func_current_worst_setup", "func", "internal", "setup", "reg2reg", -0.2000, -10.0, 99, "RED", 3, "worst"),
+            ],
+            ("dnoc_aux", "v2"): [
+                dash.TimingRow("dnoc_aux", "v2", "pt_func_other_setup", "func", "internal", "setup", "reg2reg", -0.0100, -1.0, 1, "YELLOW", 4, "other"),
+            ],
+        }
+        versions_by_tile = {
+            "dnoc_core": [
+                dash.VersionSummary("dnoc_core", "dnoc", "Leader_DNOC", "Owner_A", "v1", "1", "old.rpt", "VALID", "OK", 1, 2, 0, -0.0600, -4.0, 6, 1, 0, 0),
+                dash.VersionSummary("dnoc_core", "dnoc", "Leader_DNOC", "Owner_A", "v2", "2", "new.rpt", "VALID", "OK", 1, 1, 0, -0.2000, -10.0, 99, 1, 1, 0),
+            ],
+            "dnoc_aux": [
+                dash.VersionSummary("dnoc_aux", "dnoc", "Leader_DNOC", "Owner_B", "v2", "2", "aux.rpt", "VALID", "OK", 1, 1, 0, -0.0100, -1.0, 1, 1, 0, 0),
+            ],
+        }
+        cfg = dash.deep_merge(dash.DEFAULT_CONFIG, {
+            "output": {"auto_refresh_seconds": 0},
+            "representative_corners": {
+                "board_path_groups": ["reg2reg", "rep_reg2reg"],
+                "group_rules": {
+                    "dnoc": {
+                        "setup": {
+                            "label": "tt75 setup",
+                            "include": ["*expected_setup"],
+                        }
+                    }
+                },
+            },
+        })
+
+        rows = dash.build_configured_corner_board_rows(statuses, timing_by, cfg, versions_by_tile)
+        fallback_row = next(row for row in rows if row["tile"] == "dnoc_core" and row["corner_filter"] == "*expected_setup")
+        missing_row = next(row for row in rows if row["tile"] == "dnoc_aux" and row["corner_filter"] == "*expected_setup")
+
+        self.assertEqual(fallback_row["corner_status"], "FALLBACK_PREVIOUS")
+        self.assertEqual(fallback_row["source_version"], "v1")
+        self.assertEqual(missing_row["corner"], "MISSING_RULE_CORNER")
+        self.assertEqual(missing_row["corner_status"], "MISSING")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            report_dir = Path(tmp)
+            dash.write_index_html(report_dir, cfg, statuses, [], {}, rows, ["reg2reg", "rep_reg2reg"], [], [])
+            index_html = (report_dir / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn("<th>Corner</th><th>reg2reg</th><th>rep_reg2reg</th><th>版本</th><th>来源</th>", index_html)
+        self.assertIn("FALLBACK_PREVIOUS", index_html)
+        self.assertIn("MISSING_RULE_CORNER", index_html)
+
+    def test_configured_corner_filter_comes_from_configured_include_not_label(self):
+        statuses = [
+            dash.TileStatus("dnoc", "Leader_DNOC", "dnoc_core", "Owner_A", "VALID", "P1", 80, "RED", "BLOCKING", "无对比", "test", 1, "-", "-", "v1", "-", "pt.rpt", "tile/dnoc_core.html"),
+        ]
+        timing_by = {
+            ("dnoc_core", "v1"): [
+                dash.TimingRow("dnoc_core", "v1", "pt_func_custom_corner_setup", "func", "internal", "setup", "reg2reg", -0.0100, -1.0, 1, "YELLOW", 1, "custom"),
+            ],
+        }
+        cfg = dash.deep_merge(dash.DEFAULT_CONFIG, {
+            "output": {"auto_refresh_seconds": 0},
+            "representative_corners": {
+                "board_path_groups": ["reg2reg"],
+                "group_rules": {
+                    "dnoc": {
+                        "setup": {
+                            "label": "old hard label",
+                            "include": ["*custom_corner_setup*"],
+                        }
+                    }
+                },
+            },
+        })
+
         rows = dash.build_configured_corner_board_rows(statuses, timing_by, cfg)
+        configured_row = next(row for row in rows if row["corner_filter"] != "__all__")
+        with tempfile.TemporaryDirectory() as tmp:
+            report_dir = Path(tmp)
+            dash.write_index_html(report_dir, cfg, statuses, [], {}, rows, ["reg2reg"], [], [])
+            index_html = (report_dir / "index.html").read_text(encoding="utf-8")
 
-        corners = {row["corner"] for row in rows}
-        self.assertIn("pt_func_expected_setup", corners)
-        self.assertIn("pt_func_worst_setup", corners)
-        expected_row = next(row for row in rows if row["corner"] == "pt_func_expected_setup")
-        self.assertEqual(expected_row["reg2reg"], "0.0100 / 0.0000 / 0")
+        self.assertEqual(configured_row["corner_filter"], "*custom_corner_setup*")
+        self.assertIn('data-corner-filter="*custom_corner_setup*"', index_html)
+        self.assertIn('<option value="*custom_corner_setup*">*custom_corner_setup*</option>', index_html)
+        self.assertNotIn('<option value="old hard label">old hard label</option>', index_html)
 
-    def test_configured_corner_board_expands_wildcard_to_all_active_corners(self):
+    def test_configured_corner_include_accepts_space_separated_corners_without_label(self):
+        statuses = [
+            dash.TileStatus("soc", "Leader_SOC", "soc_bus", "Owner_C", "VALID", "P1", 80, "RED", "BLOCKING", "无对比", "test", 1, "-", "-", "v1", "-", "pt.rpt", "tile/soc_bus.html"),
+        ]
+        timing_by = {
+            ("soc_bus", "v1"): [
+                dash.TimingRow("soc_bus", "v1", "pt_func_ssgnp0p675v0c_cworst0c_t_setup", "func", "internal", "setup", "reg2reg", -0.0200, -2.0, 2, "YELLOW", 1, "first"),
+                dash.TimingRow("soc_bus", "v1", "pt_func_ssgnp0p675v125c_cworst125c_t_setup", "func", "internal", "setup", "reg2reg", -0.1200, -12.0, 12, "RED", 2, "second"),
+                dash.TimingRow("soc_bus", "v1", "pt_func_ffgnp0p935v0c_cbest0c_hold", "func", "internal", "hold", "reg2reg", -0.0300, -3.0, 3, "YELLOW", 3, "hold"),
+            ],
+        }
+        cfg = dash.deep_merge(dash.DEFAULT_CONFIG, {
+            "output": {"auto_refresh_seconds": 0},
+            "representative_corners": {
+                "board_path_groups": ["reg2reg"],
+                "group_rules": {
+                    "soc": {
+                        "setup": {
+                            "include": [
+                                "pt_func_ssgnp0p675v0c_cworst0c_t_setup pt_func_ssgnp0p675v125c_cworst125c_t_setup"
+                            ],
+                        },
+                        "hold": {
+                            "include": [
+                                "pt_func_ssgnp0p675v0c_cworst0c_hold pt_func_ffgnp0p935v0c_cbest0c_hold "
+                            ],
+                        },
+                    }
+                },
+            },
+        })
+
+        rows = dash.build_configured_corner_board_rows(statuses, timing_by, cfg)
+        options = dash.configured_corner_filter_options(cfg)
+        setup_rows = [row for row in rows if row["check"] == "setup" and row["corner_filter"] != "__all__"]
+        hold_rows = [row for row in rows if row["check"] == "hold" and row["corner_filter"] != "__all__"]
+
+        self.assertEqual(options, [
+            "pt_func_ssgnp0p675v0c_cworst0c_t_setup",
+            "pt_func_ssgnp0p675v125c_cworst125c_t_setup",
+            "pt_func_ssgnp0p675v0c_cworst0c_hold",
+            "pt_func_ffgnp0p935v0c_cbest0c_hold",
+        ])
+        self.assertEqual({row["corner_filter"] for row in setup_rows}, {
+            "pt_func_ssgnp0p675v0c_cworst0c_t_setup",
+            "pt_func_ssgnp0p675v125c_cworst125c_t_setup",
+        })
+        self.assertEqual(next(row for row in setup_rows if row["corner_filter"].endswith("v125c_cworst125c_t_setup"))["corner"], "pt_func_ssgnp0p675v125c_cworst125c_t_setup")
+        self.assertEqual(next(row for row in hold_rows if row["corner_filter"].endswith("ffgnp0p935v0c_cbest0c_hold"))["corner"], "pt_func_ffgnp0p935v0c_cbest0c_hold")
+
+    def test_configured_corner_board_wildcard_default_is_single_worst_row(self):
         statuses = [
             dash.TileStatus(
                 group="dnoc",
@@ -785,7 +944,12 @@ pt_timing_status
 
         rows = dash.build_configured_corner_board_rows(statuses, timing_by, cfg)
 
-        self.assertEqual({row["corner"] for row in rows}, {"pt_func_a_setup", "pt_func_b_setup"})
+        all_rows = [row for row in rows if row["corner_filter"] == "__all__"]
+        configured_rows = [row for row in rows if row["corner_filter"] != "__all__"]
+        self.assertEqual(len(all_rows), 1)
+        self.assertEqual(all_rows[0]["corner"], "pt_func_b_setup")
+        self.assertEqual(len(configured_rows), 1)
+        self.assertEqual(configured_rows[0]["corner"], "pt_func_b_setup")
         self.assertNotIn("pt_func_a_hold", {row["corner"] for row in rows})
 
     def test_configured_corner_board_includes_setup_and_hold_rows(self):
@@ -803,20 +967,22 @@ pt_timing_status
             drv_csv = (report_dir / "data" / "tile_configured_drv_board.csv").read_text(encoding="utf-8")
             index_html = (report_dir / "index.html").read_text(encoding="utf-8")
 
-        self.assertIn("group,tile,owner,check,corner,reg2reg", board_csv.splitlines()[0])
-        self.assertIn("group,tile,owner,check,corner,clk_tran", drv_csv.splitlines()[0])
+        self.assertIn("group,tile,owner,check,corner_filter,corner,reg2reg", board_csv.splitlines()[0])
+        self.assertIn("rep_reg2reg,source_version,corner_status", board_csv.splitlines()[0])
+        self.assertIn("group,tile,owner,check,corner_filter,corner,clk_tran", drv_csv.splitlines()[0])
+        self.assertIn("clk_deltaDelay,source_version,corner_status", drv_csv.splitlines()[0])
         self.assertNotIn("<th>Check</th>", index_html)
         self.assertIn('id="ccCheck"', index_html)
         self.assertIn('<option value="setup" selected>setup</option>', index_html)
         self.assertIn('data-check="setup"', index_html)
         self.assertIn('data-check="hold"', index_html)
         self.assertIn("filterConfiguredCorner();", index_html)
-        self.assertIn("dnoc,dnoc_core,张工,setup,pt_func_tt0p75v85c", board_csv)
-        self.assertIn("dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c", board_csv)
-        self.assertIn("dpc,dpc_mem,刘工,setup,pt_func_tt0p75v85c", board_csv)
-        self.assertIn("dpc,dpc_mem,刘工,hold,MISSING_RULE_CORNER", board_csv)
-        self.assertIn("soc,soc_bus,王工,setup,pt_func_ssgnp0p675", board_csv)
-        self.assertIn("soc,soc_bus,王工,hold,MISSING_RULE_CORNER", board_csv)
+        self.assertIn("dnoc,dnoc_core,张工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c", board_csv)
+        self.assertIn("dnoc,dnoc_core,张工,hold,*ffgnp0p715v0c*hold*,pt_func_ffgnp0p715v0c", board_csv)
+        self.assertIn("dpc,dpc_mem,刘工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c", board_csv)
+        self.assertIn("dpc,dpc_mem,刘工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER", board_csv)
+        self.assertIn("soc,soc_bus,王工,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675", board_csv)
+        self.assertIn("soc,soc_bus,王工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER", board_csv)
         self.assertGreaterEqual(len(board_csv.splitlines()) - 1, 12)
 
     def test_configured_corner_board_has_corner_filter_and_configured_drv_board(self):
@@ -834,17 +1000,18 @@ pt_timing_status
             index_html = (report_dir / "index.html").read_text(encoding="utf-8")
 
         self.assertIn('id="ccCorner"', index_html)
-        self.assertIn('<option value="pt_func_tt0p75v85c_setup">pt_func_tt0p75v85c_setup</option>', index_html)
+        self.assertIn('<option value="__all__" selected>全部 Corner 最差</option>', index_html)
+        self.assertIn('<option value="*tt0p75v85c*setup*">*tt0p75v85c*setup*</option>', index_html)
         self.assertIn("指定 Corner DRV 表", index_html)
         self.assertIn('id="configuredDrvTable"', index_html)
         self.assertIn('href="data/tile_configured_drv_board.csv"', index_html)
         self.assertIn('download="tile_configured_drv_board.csv"', index_html)
-        self.assertIn("group,tile,owner,check,corner,clk_tran,data_tran", drv_csv.splitlines()[0])
-        self.assertIn("dpc,dpc_mem,刘工,setup,pt_func_tt0p75v85c_setup,0,0", drv_csv)
+        self.assertIn("group,tile,owner,check,corner_filter,corner,clk_tran,data_tran", drv_csv.splitlines()[0])
+        self.assertIn("clk_deltaDelay,source_version,corner_status", drv_csv.splitlines()[0])
+        self.assertIn("dpc,dpc_mem,刘工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0", drv_csv)
+        self.assertIn(",run_20260701_1710,CURRENT", drv_csv)
         self.assertIn("exportFilteredTableCsv('configuredDrvTable'", index_html)
         self.assertIn("<th>min_period</th>", index_html)
-        self.assertNotIn("tt75 setup", drv_csv)
-        self.assertNotIn("ss675 setup", drv_csv)
 
     def test_main_dashboard_uses_consistent_chinese_product_language(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -940,8 +1107,11 @@ pt_timing_status
             }),
         )
 
-        self.assertEqual(rows[0]["corner"], "MISSING_RULE_CORNER")
-        self.assertEqual(rows[0]["reg2reg"], "-")
+        all_row = next(row for row in rows if row["corner_filter"] == "__all__")
+        missing_row = next(row for row in rows if row["corner_filter"] == "*not_present*")
+        self.assertEqual(all_row["corner"], "pt_func_tt0p75v85c_setup")
+        self.assertEqual(missing_row["corner"], "MISSING_RULE_CORNER")
+        self.assertEqual(missing_row["reg2reg"], "-")
 
     def test_dashboard_csv_and_html_keep_four_decimal_places(self):
         with tempfile.TemporaryDirectory() as tmp:

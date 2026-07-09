@@ -1,0 +1,3 @@
+tile,selected_version,previous_version,cluster_delta_status,issue_cluster_count,representative_setup_corner,representative_setup_delta,representative_hold_corner,representative_hold_delta,drv_clock_type,drv_clock_delta_count,drv_clock_delta_status,drv_full_type,drv_full_delta_count,drv_full_delta_status,selection_policy,selection_status,selection_warning
+dnoc_core,v20260701_1830,v20260701_1500,无对比,6,pt_func_tt0p75v85c_reg2out_setup,无对比,pt_gc_ffgnp0p715v0c_cworst0c_hold,恶化,clk_tran,28,恶化,clk_tran,28,恶化,latest_valid,OK,
+soc_bus,run_20260701_1600,-,无对比,3,pt_func_tt0p75v85c_reg2out_setup,无对比,-,无对比,-,,-,max_cap,,无对比,latest_valid,OK,

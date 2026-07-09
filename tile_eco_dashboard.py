@@ -1409,26 +1409,115 @@ def parse_timing_triplet(text: Any) -> Tuple[float, float, int]:
 def configured_corner_reg2reg_sort_key(row: Dict[str, Any]) -> Tuple[int, float, float, int, str, str]:
     severity = str(row.get("reg2reg_severity", "MISSING")).upper()
     wns, tns, num = parse_timing_triplet(row.get("reg2reg"))
-    return (-SEV_RANK.get(severity, -1), wns, tns, -num, str(row.get("group", "")), str(row.get("tile", "")))
+    filter_rank = 0 if row.get("corner_filter") == "__all__" else 1
+    return (filter_rank, -SEV_RANK.get(severity, -1), wns, tns, -num, str(row.get("group", "")), str(row.get("tile", "")))
 
 
-def configured_corners_by_rule_order(rows: List[TimingRow], includes: List[Any]) -> List[str]:
-    corners: List[str] = []
+def configured_corner_score(rows: List[TimingRow]) -> Tuple[int, int, int, float, float, str]:
+    worst_rank = max((SEV_RANK.get(r.severity, -1) for r in rows), default=-1)
+    fail_path_groups = len({r.path_group for r in rows if SEV_RANK.get(r.severity, 0) > 0})
+    max_num = max((r.num for r in rows), default=-1)
+    worst_wns = min((r.wns for r in rows), default=999.0)
+    worst_tns = min((r.tns for r in rows), default=999999.0)
+    corner = rows[0].corner if rows else ""
+    return (worst_rank, fail_path_groups, max_num, -worst_wns, -worst_tns, corner)
+
+
+def choose_worst_corner(rows: List[TimingRow]) -> Optional[str]:
+    by_corner: Dict[str, List[TimingRow]] = {}
+    for row in rows:
+        by_corner.setdefault(row.corner, []).append(row)
+    if not by_corner:
+        return None
+    return max(by_corner, key=lambda corner: configured_corner_score(by_corner[corner]))
+
+
+def configured_rule_candidates(rows: List[TimingRow], check_type: str, includes: List[Any]) -> List[TimingRow]:
+    patterns = [str(p).strip() for p in includes if str(p).strip()]
+    if not patterns:
+        return []
+    return [
+        r for r in rows
+        if r.check_type == check_type and any(glob_match(r.corner, pat) for pat in patterns)
+    ]
+
+
+def configured_rule_include_patterns(rule: Dict[str, Any]) -> List[str]:
+    includes = rule.get("include") or []
+    if isinstance(includes, str):
+        includes = [includes]
+    patterns: List[str] = []
+    for item in includes:
+        for token in str(item).split():
+            token = token.strip()
+            if token:
+                patterns.append(token)
+    return patterns
+
+
+def configured_corner_filter_options(cfg: Dict[str, Any]) -> List[str]:
+    rules_by_group = cfg.get("representative_corners", {}).get("group_rules", {})
+    out: List[str] = []
     seen: set[str] = set()
-    for pattern in includes:
-        pat = str(pattern).strip()
-        if not pat:
-            continue
-        for corner in sorted({r.corner for r in rows if glob_match(r.corner, pat)}):
-            if corner not in seen:
-                seen.add(corner)
-                corners.append(corner)
-    if corners:
-        return corners
-    return sorted({r.corner for r in rows})
+    for _group, group_rules in rules_by_group.items():
+        for _check_type, rule in group_rules.items():
+            for pattern in configured_rule_include_patterns(rule):
+                if pattern not in seen:
+                    seen.add(pattern)
+                    out.append(pattern)
+    return out
 
 
-def build_configured_corner_board_rows(statuses: List[TileStatus], timing_by: Dict[Tuple[str, str], List[TimingRow]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+def configured_version_order(status: TileStatus, versions_by_tile: Optional[Dict[str, List[VersionSummary]]]) -> List[str]:
+    if not versions_by_tile or status.tile not in versions_by_tile:
+        return [status.selected_version]
+    versions = sorted(versions_by_tile.get(status.tile, []), key=lambda v: v.version_sort_key, reverse=True)
+    selected = next((v for v in versions if v.version == status.selected_version), None)
+    if selected is None:
+        return [status.selected_version] + [v.version for v in versions if v.version != status.selected_version and valid_for_selection(v)]
+    older = [v.version for v in versions if v.version_sort_key < selected.version_sort_key and valid_for_selection(v)]
+    return [status.selected_version] + older
+
+
+def build_configured_corner_item(status: TileStatus, check_type: str, corner_filter: str, corner_rule: str, corner: str, source_version: str, corner_status: str, rows: List[TimingRow], path_groups: List[str]) -> Dict[str, Any]:
+    item: Dict[str, Any] = {
+        "group": status.group,
+        "tile": status.tile,
+        "owner": status.owner,
+        "check": check_type,
+        "corner_filter": corner_filter,
+        "corner_rule": corner_rule,
+        "corner": corner,
+        "source_version": source_version,
+        "corner_status": corner_status,
+    }
+    for path_group in path_groups:
+        pg_rows = [r for r in rows if r.corner == corner and r.path_group == path_group]
+        rep = choose_rep(pg_rows) if pg_rows else None
+        item[path_group] = timing_triplet(rep)
+        item[f"{path_group}_severity"] = rep.severity if rep else "MISSING"
+    return item
+
+
+def build_missing_configured_corner_item(status: TileStatus, check_type: str, corner_filter: str, corner_rule: str, path_groups: List[str]) -> Dict[str, Any]:
+    item: Dict[str, Any] = {
+        "group": status.group,
+        "tile": status.tile,
+        "owner": status.owner,
+        "check": check_type,
+        "corner_filter": corner_filter,
+        "corner_rule": corner_rule,
+        "corner": "MISSING_RULE_CORNER",
+        "source_version": "-",
+        "corner_status": "MISSING",
+    }
+    for path_group in path_groups:
+        item[path_group] = "-"
+        item[f"{path_group}_severity"] = "MISSING"
+    return item
+
+
+def build_configured_corner_board_rows(statuses: List[TileStatus], timing_by: Dict[Tuple[str, str], List[TimingRow]], cfg: Dict[str, Any], versions_by_tile: Optional[Dict[str, List[VersionSummary]]] = None) -> List[Dict[str, Any]]:
     rules_by_group = cfg.get("representative_corners", {}).get("group_rules", {})
     path_groups = configured_corner_path_groups(cfg)
     out: List[Dict[str, Any]] = []
@@ -1436,45 +1525,42 @@ def build_configured_corner_board_rows(statuses: List[TileStatus], timing_by: Di
         group_rules = rules_by_group.get(status.group, {})
         if not group_rules:
             continue
-        rows = decision_timing_rows(timing_by.get((status.tile, status.selected_version), []))
-        for check_type, rule in sorted(group_rules.items()):
+        version_order = configured_version_order(status, versions_by_tile)
+        for check_type, rule in group_rules.items():
             label = str(rule.get("label") or f"{status.group} {check_type}")
-            includes = rule.get("include") or []
-            if isinstance(includes, str):
-                includes = [includes]
-            candidates = [
-                r for r in rows
-                if r.check_type == check_type and any(glob_match(r.corner, str(pat)) for pat in includes)
-            ]
-            if candidates:
-                for corner in configured_corners_by_rule_order(candidates, includes):
-                    item: Dict[str, Any] = {
-                        "group": status.group,
-                        "tile": status.tile,
-                        "owner": status.owner,
-                        "check": check_type,
-                        "corner_rule": label,
-                        "corner": corner,
-                    }
-                    for path_group in path_groups:
-                        pg_rows = [r for r in candidates if r.corner == corner and r.path_group == path_group]
-                        rep = choose_rep(pg_rows) if pg_rows else None
-                        item[path_group] = timing_triplet(rep)
-                        item[f"{path_group}_severity"] = rep.severity if rep else "MISSING"
-                    out.append(item)
-            else:
-                item = {
-                    "group": status.group,
-                    "tile": status.tile,
-                    "owner": status.owner,
-                    "check": check_type,
-                    "corner_rule": label,
-                    "corner": "MISSING_RULE_CORNER",
-                }
-                for path_group in path_groups:
-                    item[path_group] = "-"
-                    item[f"{path_group}_severity"] = "MISSING"
-                out.append(item)
+            includes = configured_rule_include_patterns(rule)
+            all_added = False
+            for idx, version in enumerate(version_order):
+                rows = decision_timing_rows(timing_by.get((status.tile, version), []))
+                candidates = [r for r in rows if r.check_type == check_type]
+                corner = choose_worst_corner(candidates)
+                if corner:
+                    out.append(build_configured_corner_item(
+                        status, check_type, "__all__", "全部 Corner 最差", corner, version,
+                        "CURRENT" if idx == 0 else "FALLBACK_PREVIOUS",
+                        candidates, path_groups,
+                    ))
+                    all_added = True
+                    break
+            if not all_added:
+                out.append(build_missing_configured_corner_item(status, check_type, "__all__", "全部 Corner 最差", path_groups))
+
+            for include_pattern in includes:
+                configured_added = False
+                for idx, version in enumerate(version_order):
+                    rows = decision_timing_rows(timing_by.get((status.tile, version), []))
+                    candidates = configured_rule_candidates(rows, check_type, [include_pattern])
+                    corner = choose_worst_corner(candidates)
+                    if corner:
+                        out.append(build_configured_corner_item(
+                            status, check_type, include_pattern, label, corner, version,
+                            "CURRENT" if idx == 0 else "FALLBACK_PREVIOUS",
+                            candidates, path_groups,
+                        ))
+                        configured_added = True
+                        break
+                if not configured_added:
+                    out.append(build_missing_configured_corner_item(status, check_type, include_pattern, label, path_groups))
     return sorted(out, key=configured_corner_reg2reg_sort_key)
 
 
@@ -1492,12 +1578,17 @@ def build_configured_drv_board_rows(configured_corner_rows: List[Dict[str, Any]]
     for corner_row in configured_corner_rows:
         tile = str(corner_row.get("tile", ""))
         corner = str(corner_row.get("corner", ""))
+        source_version = str(corner_row.get("source_version") or version_by_tile.get(tile, ""))
         item: Dict[str, Any] = {
             "group": corner_row.get("group", ""),
             "tile": tile,
             "owner": corner_row.get("owner", ""),
             "check": corner_row.get("check", ""),
+            "corner_filter": corner_row.get("corner_filter", ""),
+            "corner_rule": corner_row.get("corner_rule", ""),
             "corner": corner,
+            "source_version": source_version or "-",
+            "corner_status": corner_row.get("corner_status", "CURRENT"),
         }
         if not corner or corner == "MISSING_RULE_CORNER":
             for dtype in drv_types:
@@ -1505,7 +1596,7 @@ def build_configured_drv_board_rows(configured_corner_rows: List[Dict[str, Any]]
                 item[f"{dtype}_severity"] = "MISSING"
             out.append(item)
             continue
-        rows = decision_drv_rows(drv_by.get((tile, version_by_tile.get(tile, "")), []))
+        rows = decision_drv_rows(drv_by.get((tile, source_version), []))
         by_type = {r.drv_type: r for r in rows if r.corner == corner}
         for dtype in drv_types:
             drv_row = by_type.get(dtype)
@@ -1801,8 +1892,8 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
         for group in sorted({str(r.get("group", "")) for r in (configured_corner_rows or []) if r.get("group")})
     )
     cc_corner_options = "".join(
-        f'<option value="{html_escape(corner)}">{html_escape(corner)}</option>'
-        for corner in sorted({str(r.get("corner", "")) for r in (configured_corner_rows or []) if r.get("corner") and r.get("corner") != "MISSING_RULE_CORNER"})
+        f'<option value="{html_escape(label)}">{html_escape(label)}</option>'
+        for label in configured_corner_filter_options(cfg)
     )
     board_trs = []
     for r in configured_corner_rows or []:
@@ -1815,14 +1906,18 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
             f"<td class='mono'>{html_escape(corner)}</td>",
         ]
         cells.extend(timing_cell_html(r.get(pg, "-"), r.get(f"{pg}_severity", "MISSING")).join(["<td>", "</td>"]) for pg in board_path_groups)
+        cells.extend([
+            f"<td class='mono'>{html_escape(r.get('source_version', '-'))}</td>",
+            f"<td>{badge(r.get('corner_status', 'CURRENT'))}</td>",
+        ])
         board_trs.append(
-            f'<tr data-group="{html_escape(r.get("group", ""))}" data-owner="{html_escape(r.get("owner", ""))}" data-check="{html_escape(r.get("check", ""))}" data-severity="{html_escape(row_severity)}" data-corner="{html_escape(corner)}">'
+            f'<tr data-group="{html_escape(r.get("group", ""))}" data-owner="{html_escape(r.get("owner", ""))}" data-check="{html_escape(r.get("check", ""))}" data-severity="{html_escape(row_severity)}" data-corner="{html_escape(corner)}" data-corner-filter="{html_escape(r.get("corner_filter", ""))}">'
             + "".join(cells)
             + "</tr>"
         )
     configured_board_html = ""
     if board_trs:
-        configured_board_html = f"""<section class="panel" id="configured-corner"><div class="ph"><div><h2>指定 Corner 时序表</h2><div class="desc">默认只显示 setup；切到 hold 时查看已配置的 hold corner。path group 单元格格式为 WNS / TNS / NUM。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_corner_board.csv" download="tile_configured_corner_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredCornerTable','tile_configured_corner_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="ccCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="ccGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="ccSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="ccCorner"><option value="">全部 Corner</option>{cc_corner_options}</select><input id="ccSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_path_groups, board_trs, 'configuredCornerTable')}</section>"""
+        configured_board_html = f"""<section class="panel" id="configured-corner"><div class="ph"><div><h2>指定 Corner 时序表</h2><div class="desc">默认显示每个 tile 在全部 active corner 中的最差 corner；筛选框可切到配置的代表 corner。path group 单元格格式为 WNS / TNS / NUM。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_corner_board.csv" download="tile_configured_corner_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredCornerTable','tile_configured_corner_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="ccCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="ccGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="ccSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="ccCorner"><option value="__all__" selected>全部 Corner 最差</option>{cc_corner_options}</select><input id="ccSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_path_groups + ['版本','来源'], board_trs, 'configuredCornerTable')}</section>"""
     board_drv_types = board_drv_types or []
     drv_trs = []
     for r in configured_drv_rows or []:
@@ -1835,14 +1930,18 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
             f"<td class='mono'>{html_escape(corner)}</td>",
         ]
         cells.extend(drv_cell_html(r.get(dtype, "-"), r.get(f"{dtype}_severity", "MISSING")).join(["<td>", "</td>"]) for dtype in board_drv_types)
+        cells.extend([
+            f"<td class='mono'>{html_escape(r.get('source_version', '-'))}</td>",
+            f"<td>{badge(r.get('corner_status', 'CURRENT'))}</td>",
+        ])
         drv_trs.append(
-            f'<tr data-group="{html_escape(r.get("group", ""))}" data-owner="{html_escape(r.get("owner", ""))}" data-check="{html_escape(r.get("check", ""))}" data-severity="{html_escape(row_severity)}" data-corner="{html_escape(corner)}">'
+            f'<tr data-group="{html_escape(r.get("group", ""))}" data-owner="{html_escape(r.get("owner", ""))}" data-check="{html_escape(r.get("check", ""))}" data-severity="{html_escape(row_severity)}" data-corner="{html_escape(corner)}" data-corner-filter="{html_escape(r.get("corner_filter", ""))}">'
             + "".join(cells)
             + "</tr>"
         )
     configured_drv_html = ""
     if drv_trs:
-        configured_drv_html = f"""<section class="panel" id="configured-drv"><div class="ph"><div><h2>指定 Corner DRV 表</h2><div class="desc">复用同一批指定 corner；默认 setup，切到 hold 时查看 hold corner 的 DRV 数量。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_drv_board.csv" download="tile_configured_drv_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredDrvTable','tile_configured_drv_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="cdCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="cdGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="cdSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="cdCorner"><option value="">全部 Corner</option>{cc_corner_options}</select><input id="cdSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_drv_types, drv_trs, 'configuredDrvTable')}</section>"""
+        configured_drv_html = f"""<section class="panel" id="configured-drv"><div class="ph"><div><h2>指定 Corner DRV 表</h2><div class="desc">复用同一批 corner 视图；默认显示全部 corner 最差行，切到配置项时查看对应 corner 的 DRV 数量。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_drv_board.csv" download="tile_configured_drv_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredDrvTable','tile_configured_drv_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="cdCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="cdGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="cdSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="cdCorner"><option value="__all__" selected>全部 Corner 最差</option>{cc_corner_options}</select><input id="cdSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_drv_types + ['版本','来源'], drv_trs, 'configuredDrvTable')}</section>"""
     html_doc = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>{meta_refresh}<title>{html_escape(cfg['project']['name'])}</title><style>{CSS}</style></head><body>
 <div class="shell">
   <div class="top"><div><div class="eyebrow">Tile ECO · 状态看板</div><h1>Tile ECO 状态看板</h1><div class="sub">快照：<b>{html_escape(snapshot_dir.name)}</b> · 模式：<b>{html_escape(cfg['project'].get('review_mode','closure_tracking'))}</b><br/>最新状态每 10 分钟刷新；点击 tile 查看详情。</div></div><div class="nav"><a href="../../history.html">历史</a><a href="#group">Group 概览</a><a href="#worklist">Tile 处理队列</a><a href="#configured-corner">指定 Corner 时序</a><a href="#configured-drv">指定 Corner DRV</a><a href="#policy">规则说明</a></div></div>
@@ -1855,7 +1954,7 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
   <section class="panel" id="policy"><details><summary>规则说明</summary><div class="detailsbody"><div class="desc">排序分用于 review 排序，不等价 signoff 通过；最终 signoff 仍要求 required corners clean。</div><div class="grid cards" style="grid-template-columns:repeat(4,1fr)"><div class="card"><div class="k">Corner 类别</div><div class="s">func=常规功能；scan=test/scan；gc=国产工艺特殊 corner；other=未识别。</div></div><div class="card"><div class="k">时序范围</div><div class="s">internal=tile 内部；external=接口时序，可能需要上下游协同。</div></div><div class="card"><div class="k">问题簇</div><div class="s">scope + class + setup/hold + path_group，用于合并重复暴露。</div></div><div class="card"><div class="k">报告保留</div><div class="s">每 10 分钟覆盖 latest；每天保留一份 daily HTML，需要冻结时手动 archive。</div></div></div></div></details></section>
 </div>
 <script>{JS_SORT_FILTER}
-function filterBoard(tableId,checkId,groupId,severityId,cornerId,searchId){{ const table=document.getElementById(tableId); if(!table)return; const check=document.getElementById(checkId).value,g=document.getElementById(groupId).value,sev=document.getElementById(severityId).value,corner=document.getElementById(cornerId).value,q=document.getElementById(searchId).value.toLowerCase(); table.querySelectorAll('tbody tr').forEach(r=>{{let ok=true;if(check&&r.dataset.check!==check)ok=false;if(g&&r.dataset.group!==g)ok=false;if(sev&&r.dataset.severity!==sev)ok=false;if(corner&&r.dataset.corner!==corner)ok=false;if(q&&!r.innerText.toLowerCase().includes(q))ok=false;r.style.display=ok?'':'none';}});}}
+function filterBoard(tableId,checkId,groupId,severityId,cornerId,searchId){{ const table=document.getElementById(tableId); if(!table)return; const check=document.getElementById(checkId).value,g=document.getElementById(groupId).value,sev=document.getElementById(severityId).value,corner=document.getElementById(cornerId).value,q=document.getElementById(searchId).value.toLowerCase(); table.querySelectorAll('tbody tr').forEach(r=>{{let ok=true;if(check&&r.dataset.check!==check)ok=false;if(g&&r.dataset.group!==g)ok=false;if(sev&&r.dataset.severity!==sev)ok=false;if(corner&&r.dataset.cornerFilter!==corner)ok=false;if(q&&!r.innerText.toLowerCase().includes(q))ok=false;r.style.display=ok?'':'none';}});}}
 function filterConfiguredCorner(){{filterBoard('configuredCornerTable','ccCheck','ccGroup','ccSeverity','ccCorner','ccSearch');}}
 function filterConfiguredDrv(){{filterBoard('configuredDrvTable','cdCheck','cdGroup','cdSeverity','cdCorner','cdSearch');}}
 function filterRows(){{ const g=document.getElementById('fGroup').value,p=document.getElementById('fPriority').value,d=document.getElementById('fData').value,q=document.getElementById('fSearch').value.toLowerCase(); document.querySelectorAll('#tileTable tbody tr').forEach(r=>{{let ok=true;if(g&&r.dataset.group!==g)ok=false;if(p&&r.dataset.priority!==p)ok=false;if(d&&r.dataset.data!==d)ok=false;if(q&&!r.innerText.toLowerCase().includes(q))ok=false;r.style.display=ok?'':'none';}});}}
@@ -2238,7 +2337,7 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
     # Group summary
     group_rows = build_group_rows(statuses)
     board_path_groups = configured_corner_path_groups(cfg)
-    configured_corner_rows = build_configured_corner_board_rows(statuses, timing_by, cfg)
+    configured_corner_rows = build_configured_corner_board_rows(statuses, timing_by, cfg, vers_by_tile)
     board_drv_types = configured_drv_types(cfg)
     configured_drv_rows = build_configured_drv_board_rows(configured_corner_rows, statuses, drv_by, cfg)
 
@@ -2257,12 +2356,12 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
     write_csv(
         tmp_dir / "data" / "tile_configured_corner_board.csv",
         configured_corner_rows,
-        fields=["group", "tile", "owner", "check", "corner"] + board_path_groups,
+        fields=["group", "tile", "owner", "check", "corner_filter", "corner"] + board_path_groups + ["source_version", "corner_status"],
     )
     write_csv(
         tmp_dir / "data" / "tile_configured_drv_board.csv",
         configured_drv_rows,
-        fields=["group", "tile", "owner", "check", "corner"] + board_drv_types,
+        fields=["group", "tile", "owner", "check", "corner_filter", "corner"] + board_drv_types + ["source_version", "corner_status"],
     )
     risk_rows = []
     for tile, rows in score_by_tile.items():

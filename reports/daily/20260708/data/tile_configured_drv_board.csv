@@ -1,0 +1,14 @@
+﻿group,tile,owner,check,corner,clk_tran,data_tran,clk_double_switch,noise_all_vio,max_cap,max_fanout,min_period,min_pulse_width,noise_height,clock_noise_height,non_clk,Not_Annotated,data_deltaDelay,clk_deltaDelay
+dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c_cbest0c_hold,86,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_core,张工,setup,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_dma,李工,setup,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dpc,dpc_ctrl,陈工,setup,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dpc,dpc_mem,刘工,setup,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+soc,soc_bus,王工,setup,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+soc,soc_l3,赵工,setup,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_dma,李工,hold,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+dpc,dpc_ctrl,陈工,hold,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+dpc,dpc_mem,刘工,hold,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+soc,soc_bus,王工,hold,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+soc,soc_l3,赵工,hold,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-

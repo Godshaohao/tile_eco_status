@@ -69,7 +69,7 @@ input:
 
 如果要调整 risk/priority 的权重、分数段、DRV 阈值或 timing 阈值，改 `config/tile_eco_policy.yaml`。主脚本会在读取 dashboard config 时自动合并这个 policy 文件。
 
-首页的 `Configured Corner Board` 用 `representative_corners.group_rules` 配置。它按 group 指定要看的 corner，并把原始 path group 横向展开；每个单元格格式是 `WNS / TNS / NUM`。页面上 `Corner` 是单列，只显示实际命中的 corner；配置里的 `label` 只作为规则说明，不导出到 CSV/HTML 表格。上方有 group、severity、corner、文本筛选栏。单元格颜色直接来自 `timing_thresholds` 判出的 RED/ORANGE/YELLOW/GREEN，不是额外一套展示评分。
+首页的 `指定 Corner 时序表` 用 `representative_corners.group_rules` 配置。默认筛选项是 `全部 Corner 最差`：每个 tile/check 只显示当前 active corner 里的最差 corner，避免把所有 corner 铺满首页。筛选框里会列出配置的代表 corner 规则，例如 `tt75 setup`、`ss675 setup`、`func hold`；切到这些筛选项时，表格显示对应规则命中的实际 corner。若当前版本没有该配置 corner，脚本会向前查找该 tile 的历史 VALID 版本；仍找不到时保留一行 `MISSING_RULE_CORNER`，方便看出配置缺口。每个单元格格式是 `WNS / TNS / NUM`，颜色直接来自 `timing_thresholds` 判出的 RED/ORANGE/YELLOW/GREEN，不是额外一套展示评分。
 
 `Configured DRV Board` 复用同一个 configured corner，横向展开 DRV 类型；输出 CSV 是 `data/tile_configured_drv_board.csv`：
 
