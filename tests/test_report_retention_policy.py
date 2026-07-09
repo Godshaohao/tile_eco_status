@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import tile_eco_dashboard_v4 as dash
+import tile_eco_dashboard as dash
 
 
 class ReportRetentionPolicyTest(unittest.TestCase):

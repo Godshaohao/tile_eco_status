@@ -41,8 +41,8 @@ reports/
 ## 快速测试
 
 ```bash
-python tile_eco_dashboard_v4.py init-sample --out .
-python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml
+python tile_eco_dashboard.py init-sample --out .
+python tile_eco_dashboard.py run --config config/tile_eco_dashboard.yaml
 firefox reports/latest.html
 ```
 
@@ -53,7 +53,9 @@ firefox reports/latest.html
 ```csv
 group,group_leader,tile,owner
 dnoc,Leader_DNOC,dnoc_core,Owner_A
+dnoc,Leader_DNOC,dnoc_dma,Owner_B
 soc,Leader_SOC,soc_bus,Owner_C
+dpc,Leader_DPC,dpc_ctrl,Owner_D
 ```
 
 2. 修改 `config/tile_eco_dashboard.yaml`：
@@ -67,6 +69,51 @@ input:
 
 如果要调整 risk/priority 的权重、分数段、DRV 阈值或 timing 阈值，改 `config/tile_eco_policy.yaml`。主脚本会在读取 dashboard config 时自动合并这个 policy 文件。
 
+首页的 `Configured Corner Board` 用 `representative_corners.group_rules` 配置。它按 group 指定要看的 corner，并把原始 path group 横向展开；每个单元格格式是 `WNS / TNS / NUM`。页面上 `Corner` 是单列，只显示实际命中的 corner；配置里的 `label` 只作为规则说明，不导出到 CSV/HTML 表格。上方有 group、severity、corner、文本筛选栏。单元格颜色直接来自 `timing_thresholds` 判出的 RED/ORANGE/YELLOW/GREEN，不是额外一套展示评分。
+
+`Configured DRV Board` 复用同一个 configured corner，横向展开 DRV 类型；输出 CSV 是 `data/tile_configured_drv_board.csv`：
+
+```yaml
+representative_corners:
+  board_path_groups:
+    - reg2reg
+    - reg2cgate
+    - reg2rams
+    - rams2reg
+    - rep_reg2reg
+  board_drv_types:
+    - clk_tran
+    - data_tran
+    - clk_double_switch
+    - noise_all_vio
+    - max_cap
+    - max_fanout
+    - min_period
+    - min_pulse_width
+    - noise_height
+    - clock_noise_height
+    - non_clk
+    - Not_Annotated
+    - data_deltaDelay
+    - clk_deltaDelay
+  group_rules:
+    dnoc:
+      setup:
+        label: tt75 setup
+        include:
+          - "*tt0p75v85c*setup*"
+    dpc:
+      setup:
+        label: tt75 setup
+        include:
+          - "*tt0p75v85c*setup*"
+    soc:
+      setup:
+        label: ss675 setup
+        include:
+          - "*ssgnp0p675*setup*"
+```
+
 临时不关心某个评分因素时，可以在 policy 文件里关闭对应 `enabled`。例如不让 GC 特殊 corner 影响排序分和 priority override：
 
 ```yaml
@@ -77,22 +124,39 @@ risk_score:
 
 关闭评分因素只影响 risk/priority 排序，不会隐藏 detail 页面里的原始 timing/DRV 数据。
 
+如果要让某类 corner 不参与主因、评分和 signoff，使用 `skip_corners`。过滤发生在 corner 分类之前，所以 `pt_func_xxx_gc` 命中 `*_gc` 后不会再被当成 func 进入决策链路。匹配到的 row 会标记为 `IGNORED_BY_POLICY`，仍保留在 tile detail 和 CSV 里用于 debug：
+
+```yaml
+policy:
+  skip_corners:
+    enabled: true
+    corner_classes:
+      - gc
+    patterns:
+      - "*_gc"
+      - "*_gc_*"
+```
+
+`corner_classes: [gc]` 会忽略已经归类成 GC 的 row，适合 `pt_gc_xxx_hold` 这类 GC 关键字在前面的命名；`patterns` 适合补充项目内特殊后缀命名。
+
+不建议默认忽略 `unknown_corner`，除非已经确认它是无效噪声；否则可能把 parser 没识别到 corner 的问题藏掉。
+
 3. 运行：
 
 ```bash
-python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml
+python tile_eco_dashboard.py run --config config/tile_eco_dashboard.yaml
 ```
 
 4. 每 10 分钟刷新当前状态：
 
 ```bash
-*/10 * * * * cd /path/to/work && python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml
+*/10 * * * * cd /path/to/work && python tile_eco_dashboard.py run --config config/tile_eco_dashboard.yaml
 ```
 
 5. 需要冻结重大节点证据时手动 archive：
 
 ```bash
-python tile_eco_dashboard_v4.py run --config config/tile_eco_dashboard.yaml --archive
+python tile_eco_dashboard.py run --config config/tile_eco_dashboard.yaml --archive
 ```
 
 ## 关键逻辑

@@ -1,0 +1,14 @@
+﻿group,tile,owner,check,corner,reg2reg,reg2cgate,reg2rams,rams2reg,rep_reg2reg
+dnoc,dnoc_dma,李工,setup,pt_func_tt0p75v85c_setup,-0.0700 / -2.0000 / 22,-0.0010 / -0.0100 / 1,0.0060 / 0.0000 / 0,0.0120 / 0.0000 / 0,0.0200 / 0.0000 / 0
+dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c_cworst0c_hold,-0.0047 / -0.0084 / 4,0.0094 / 0.0000 / 0,0.0192 / 0.0000 / 0,0.0343 / 0.0000 / 0,0.0111 / 0.0000 / 0
+soc,soc_bus,王工,setup,pt_func_ssgnp0p675v125c_reg2out_setup,-0.0040 / -0.0200 / 1,0.0080 / 0.0000 / 0,0.0020 / 0.0000 / 0,0.0120 / 0.0000 / 0,-0.1800 / -62.0000 / 210
+dnoc,dnoc_core,张工,hold,pt_func_ffgnp0p715v0c_cbest0c_hold,-0.0038 / -0.0056 / 3,0.0095 / 0.0000 / 0,0.0009 / 0.0000 / 0,0.0556 / 0.0000 / 0,0.0105 / 0.0000 / 0
+soc,soc_l3,赵工,setup,pt_func_ssgnp0p675v125c_reg2out_setup,-0.0020 / -0.0040 / 1,0.0080 / 0.0000 / 0,0.0040 / 0.0000 / 0,0.0160 / 0.0000 / 0,0.0400 / 0.0000 / 0
+dnoc,dnoc_core,张工,setup,pt_func_tt0p75v85c_reg2out_setup,-0.0020 / -0.0010 / 1,0.0180 / 0.0000 / 0,0.0040 / 0.0000 / 0,0.0300 / 0.0000 / 0,-0.1420 / -24.0000 / 42
+dpc,dpc_ctrl,陈工,setup,pt_func_tt0p75v85c_setup,0.0150 / 0.0000 / 0,0.0120 / 0.0000 / 0,0.0200 / 0.0000 / 0,-,-
+dpc,dpc_mem,刘工,setup,pt_func_tt0p75v85c_setup,0.0180 / 0.0000 / 0,0.0100 / 0.0000 / 0,-0.1300 / -20.0000 / 80,0.0250 / 0.0000 / 0,0.0300 / 0.0000 / 0
+dnoc,dnoc_dma,李工,hold,MISSING_RULE_CORNER,-,-,-,-,-
+dpc,dpc_ctrl,陈工,hold,MISSING_RULE_CORNER,-,-,-,-,-
+dpc,dpc_mem,刘工,hold,MISSING_RULE_CORNER,-,-,-,-,-
+soc,soc_bus,王工,hold,MISSING_RULE_CORNER,-,-,-,-,-
+soc,soc_l3,赵工,hold,MISSING_RULE_CORNER,-,-,-,-,-

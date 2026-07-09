@@ -17,3 +17,53 @@ discover:
   version_id:
     mode: parent_under_tile
     depth_from_tile: 1
+representative_corners:
+  board_path_groups:
+    - reg2reg
+    - reg2cgate
+    - reg2rams
+    - rams2reg
+    - rep_reg2reg
+  board_drv_types:
+    - clk_tran
+    - data_tran
+    - clk_double_switch
+    - noise_all_vio
+    - max_cap
+    - max_fanout
+    - min_period
+    - min_pulse_width
+    - noise_height
+    - clock_noise_height
+    - non_clk
+    - Not_Annotated
+    - data_deltaDelay
+    - clk_deltaDelay
+  group_rules:
+    dnoc:
+      setup:
+        label: tt75 setup
+        include:
+          - "*tt0p75v85c*setup*"
+      hold:
+        label: func hold
+        include:
+          - "*ffgnp0p715v0c*hold*"
+    dpc:
+      setup:
+        label: tt75 setup
+        include:
+          - "*tt0p75v85c*setup*"
+      hold:
+        label: func hold
+        include:
+          - "*ffgnp0p715v0c*hold*"
+    soc:
+      setup:
+        label: ss675 setup
+        include:
+          - "*ssgnp0p675*setup*"
+      hold:
+        label: func hold
+        include:
+          - "*ffgnp0p715v0c*hold*"

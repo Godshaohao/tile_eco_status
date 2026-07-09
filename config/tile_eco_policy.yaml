@@ -8,8 +8,28 @@
 #     risk_score:
 #       gc_special:
 #         enabled: false
+# - 如果不想让某类 corner 参与主因/评分/signoff，使用 skip_corners；detail 仍保留证据。
 
 policy:
+  # Corner 决策忽略规则。
+  # enabled=false 时不生效；enabled=true 时，匹配 patterns 的 timing/DRV row 会标记为 IGNORED_BY_POLICY。
+  # 这一步发生在 corner_class 分类之前，所以 pt_func_xxx_gc 命中 "*_gc" 后不会再被当成 func。
+  # corner_classes 会在 corner_class 分类后生效，适合 pt_gc_xxx_hold 这类不带 _gc 后缀的命名。
+  # IGNORED_BY_POLICY 不参与主因、评分、signoff 和主页面汇总，但仍会保留在 tile detail/CSV 里用于 debug。
+  # 常用场景：临时不让 GC suffix corner 影响当前 review 结论。
+  # 注意：不建议默认忽略 unknown_corner，除非确认它是无效噪声；否则会隐藏 parser 识别问题。
+  skip_corners:
+    enabled: true
+    corner_classes:
+      - gc
+    patterns:
+      # GC corner 名字如果以 _gc 结尾，用这一条。
+      # - "*_gc"
+      # GC corner 名字如果是 _gc_hold / _gc_setup 这类中间片段，用这一条。
+      # - "*_gc_*"
+      # 只有确认 unknown_corner 是无效行时再打开。
+      # - unknown_corner
+
   # Timing 严重度阈值。
   # WNS 阈值单位是 ps；TNS 阈值单位是 ns；NUM 是 violation path 数量。
   # internal/external 会分别用于 tile 内部路径和接口路径。

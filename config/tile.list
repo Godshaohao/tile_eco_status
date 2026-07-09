@@ -1,3 +1,7 @@
 group,group_leader,tile,owner
-dnoc,Leader_DNOC,dnoc_core,Owner_A
-soc,Leader_SOC,soc_bus,Owner_C
+dnoc,Leader_DNOC,dnoc_core,张工
+dnoc,Leader_DNOC,dnoc_dma,李工
+soc,Leader_SOC,soc_bus,王工
+soc,Leader_SOC,soc_l3,赵工
+dpc,Leader_DPC,dpc_ctrl,陈工
+dpc,Leader_DPC,dpc_mem,刘工
