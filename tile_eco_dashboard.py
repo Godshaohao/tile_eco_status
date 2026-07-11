@@ -294,6 +294,7 @@ class VersionSummary:
     fail_corner_count: int
     red_row_count: int
     orange_row_count: int
+    report_time: str = ""
 
 @dataclass
 class IssueCluster:
@@ -565,6 +566,20 @@ def fmt_float4(v: Optional[float]) -> str:
     if v is None:
         return ""
     return f"{v:.4f}"
+
+
+def report_time_from_mtime(mtime: float) -> str:
+    return dt.datetime.fromtimestamp(mtime).strftime("%Y%m%d_%H%M%S")
+
+
+def compact_report_time(value: str) -> str:
+    text = str(value or "").strip()
+    m = re.search(r"(\d{4})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})", text)
+    if not m:
+        return text or "-"
+    month = int(m.group(2))
+    day = int(m.group(3))
+    return f"{month}/{day} {m.group(4)}:{m.group(5)}"
 
 
 def fmt_delta_int(v: Optional[int]) -> str:
@@ -999,7 +1014,7 @@ def parse_report(info: ReportInfo, cfg: Dict[str, Any]) -> Tuple[List[TimingRow]
     try:
         lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
     except Exception as e:
-        vs = VersionSummary(info.tile, info.group, info.group_leader, info.owner, info.version_id, info.version_sort_key, info.report_path, "PARSE_FAIL", str(e), 0, 0, 0, None, None, 0, 0, 0, 0)
+        vs = VersionSummary(info.tile, info.group, info.group_leader, info.owner, info.version_id, info.version_sort_key, info.report_path, "PARSE_FAIL", str(e), 0, 0, 0, None, None, 0, 0, 0, 0, report_time=report_time_from_mtime(info.mtime))
         return [], [], vs
     timing: List[TimingRow] = []
     drv: List[DrvRow] = []
@@ -1086,7 +1101,7 @@ def parse_report(info: ReportInfo, cfg: Dict[str, Any]) -> Tuple[List[TimingRow]
     fail_corners = {r.corner for r in timing if SEV_RANK.get(r.severity, 0) > 0}
     red_count = sum(1 for r in timing if r.severity == "RED")
     orange_count = sum(1 for r in timing if r.severity == "ORANGE")
-    vs = VersionSummary(info.tile, info.group, info.group_leader, info.owner, info.version_id, info.version_sort_key, info.report_path, status, "; ".join(reasons) if reasons else "OK", len(corners), len(timing), len(drv), worst_wns, worst_tns, max_num, len(fail_corners), red_count, orange_count)
+    vs = VersionSummary(info.tile, info.group, info.group_leader, info.owner, info.version_id, info.version_sort_key, info.report_path, status, "; ".join(reasons) if reasons else "OK", len(corners), len(timing), len(drv), worst_wns, worst_tns, max_num, len(fail_corners), red_count, orange_count, report_time=report_time_from_mtime(info.mtime))
     return timing, drv, vs
 
 # ----------------------------- analysis -----------------------------
@@ -1170,7 +1185,11 @@ def issue_key(r: TimingRow) -> str:
 
 
 def choose_rep(rows: List[TimingRow]) -> TimingRow:
-    return sorted(rows, key=lambda r: (SEV_RANK.get(r.severity, 0), r.num, -r.wns if r.wns is not None else 0), reverse=True)[0]
+    return sorted(
+        rows,
+        key=lambda r: (SEV_RANK.get(r.severity, 0), -r.wns, -r.tns, r.num),
+        reverse=True,
+    )[0]
 
 
 def aggregate_issues(tile: str, version: str, rows: List[TimingRow], prev_rows: List[TimingRow]) -> List[IssueCluster]:
@@ -1208,7 +1227,17 @@ def aggregate_issues(tile: str, version: str, rows: List[TimingRow], prev_rows: 
         else:
             delta, detail = "无对比", "无前一版本问题簇"
         clusters.append(IssueCluster(tile, version, key, rep.timing_scope, rep.corner_class, rep.check_type, rep.path_group, sev, corners, worst_wns, worst_tns, max_num, delta, detail, rep.corner))
-    return sorted(clusters, key=lambda c: (SEV_RANK.get(c.severity, 0), c.corners, c.max_num), reverse=True)
+    return sorted(
+        clusters,
+        key=lambda c: (
+            SEV_RANK.get(c.severity, 0),
+            -(c.worst_wns if c.worst_wns is not None else 999.0),
+            -(c.worst_tns if c.worst_tns is not None else 999999.0),
+            c.max_num,
+            c.corners,
+        ),
+        reverse=True,
+    )
 
 
 def summarize_corner_distribution(clusters: List[IssueCluster]) -> str:
@@ -1261,7 +1290,7 @@ def select_representative_corner(tile: str, version: str, check_type: str, rows:
     candidates = [r for r in rows if r.check_type == check_type]
     if not candidates:
         return RepresentativeCorner(tile, version, check_type, "-", "-", "GRAY", None, None, None, None, None, "无对比", f"no {check_type} rows")
-    reason = "auto: severity > NUM > WNS > TNS"
+    reason = "auto: severity > WNS > TNS > NUM"
     override = cfg.get("representative_corners", {}).get("manual_override", {}).get(tile, {}).get(check_type)
     if override:
         matched = [r for r in candidates if r.corner == override]
@@ -1270,7 +1299,11 @@ def select_representative_corner(tile: str, version: str, check_type: str, rows:
             reason = f"manual_override: {override}"
         else:
             reason = f"manual_override={override} not found; fallback auto"
-    best = sorted(candidates, key=lambda r: (SEV_RANK.get(r.severity, 0), r.num, -r.wns, -r.tns), reverse=True)[0]
+    best = sorted(
+        candidates,
+        key=lambda r: (SEV_RANK.get(r.severity, 0), -r.wns, -r.tns, r.num),
+        reverse=True,
+    )[0]
     prev = next((p for p in prev_rows if p.corner == best.corner and p.path_group == best.path_group and p.check_type == best.check_type), None)
     delta_wns = None if prev is None else best.wns - prev.wns
     delta_num = None if prev is None else best.num - prev.num
@@ -1406,21 +1439,31 @@ def parse_timing_triplet(text: Any) -> Tuple[float, float, int]:
         return (999.0, 999999.0, -1)
 
 
+BUILTIN_CORNER_SCOPES = [
+    ("__all__", "全部 Corner 最差"),
+    ("__func__", "func 最差"),
+    ("__scanshift__", "scanshift 最差"),
+    ("__scancapture__", "scancapture 最差"),
+    ("__gc__", "GC 最差"),
+]
+
+
 def configured_corner_reg2reg_sort_key(row: Dict[str, Any]) -> Tuple[int, float, float, int, str, str]:
     severity = str(row.get("reg2reg_severity", "MISSING")).upper()
     wns, tns, num = parse_timing_triplet(row.get("reg2reg"))
-    filter_rank = 0 if row.get("corner_filter") == "__all__" else 1
+    scope_rank = {name: idx for idx, (name, _label) in enumerate(BUILTIN_CORNER_SCOPES)}
+    filter_rank = scope_rank.get(str(row.get("corner_filter")), len(scope_rank))
     return (filter_rank, -SEV_RANK.get(severity, -1), wns, tns, -num, str(row.get("group", "")), str(row.get("tile", "")))
 
 
-def configured_corner_score(rows: List[TimingRow]) -> Tuple[int, int, int, float, float, str]:
+def configured_corner_score(rows: List[TimingRow]) -> Tuple[int, float, float, int, int, str]:
     worst_rank = max((SEV_RANK.get(r.severity, -1) for r in rows), default=-1)
     fail_path_groups = len({r.path_group for r in rows if SEV_RANK.get(r.severity, 0) > 0})
     max_num = max((r.num for r in rows), default=-1)
     worst_wns = min((r.wns for r in rows), default=999.0)
     worst_tns = min((r.tns for r in rows), default=999999.0)
     corner = rows[0].corner if rows else ""
-    return (worst_rank, fail_path_groups, max_num, -worst_wns, -worst_tns, corner)
+    return (worst_rank, -worst_wns, -worst_tns, max_num, fail_path_groups, corner)
 
 
 def choose_worst_corner(rows: List[TimingRow]) -> Optional[str]:
@@ -1430,6 +1473,21 @@ def choose_worst_corner(rows: List[TimingRow]) -> Optional[str]:
     if not by_corner:
         return None
     return max(by_corner, key=lambda corner: configured_corner_score(by_corner[corner]))
+
+
+def configured_scope_candidates(rows: List[TimingRow], check_type: str, scope: str) -> List[TimingRow]:
+    candidates = [r for r in rows if r.check_type == check_type]
+    if scope == "__all__":
+        return candidates
+    if scope == "__func__":
+        return [r for r in candidates if r.corner_class == "func"]
+    if scope == "__scanshift__":
+        return [r for r in candidates if "scanshift" in r.corner.lower() or "scan_shift" in r.corner.lower()]
+    if scope == "__scancapture__":
+        return [r for r in candidates if "scancapture" in r.corner.lower() or "scan_capture" in r.corner.lower()]
+    if scope == "__gc__":
+        return [r for r in candidates if r.corner_class == "gc"]
+    return []
 
 
 def configured_rule_candidates(rows: List[TimingRow], check_type: str, includes: List[Any]) -> List[TimingRow]:
@@ -1468,6 +1526,12 @@ def configured_corner_filter_options(cfg: Dict[str, Any]) -> List[str]:
     return out
 
 
+def configured_corner_select_options(cfg: Dict[str, Any]) -> List[Tuple[str, str]]:
+    options = list(BUILTIN_CORNER_SCOPES)
+    options.extend((pattern, pattern) for pattern in configured_corner_filter_options(cfg))
+    return options
+
+
 def configured_version_order(status: TileStatus, versions_by_tile: Optional[Dict[str, List[VersionSummary]]]) -> List[str]:
     if not versions_by_tile or status.tile not in versions_by_tile:
         return [status.selected_version]
@@ -1479,11 +1543,26 @@ def configured_version_order(status: TileStatus, versions_by_tile: Optional[Dict
     return [status.selected_version] + older
 
 
-def build_configured_corner_item(status: TileStatus, check_type: str, corner_filter: str, corner_rule: str, corner: str, source_version: str, corner_status: str, rows: List[TimingRow], path_groups: List[str]) -> Dict[str, Any]:
+def configured_report_time(tile: str, version: str, versions_by_tile: Optional[Dict[str, List[VersionSummary]]]) -> str:
+    if not versions_by_tile:
+        return "-"
+    for item in versions_by_tile.get(tile, []):
+        if item.version == version:
+            return item.report_time or "-"
+    return "-"
+
+
+def configured_report_date(tile: str, version: str, versions_by_tile: Optional[Dict[str, List[VersionSummary]]]) -> str:
+    return compact_report_time(configured_report_time(tile, version, versions_by_tile))
+
+
+def build_configured_corner_item(status: TileStatus, check_type: str, corner_filter: str, corner_rule: str, corner: str, source_version: str, report_date: str, report_time_sort: str, corner_status: str, rows: List[TimingRow], path_groups: List[str]) -> Dict[str, Any]:
     item: Dict[str, Any] = {
         "group": status.group,
         "tile": status.tile,
         "owner": status.owner,
+        "report_date": report_date,
+        "report_time_sort": report_time_sort,
         "check": check_type,
         "corner_filter": corner_filter,
         "corner_rule": corner_rule,
@@ -1504,6 +1583,8 @@ def build_missing_configured_corner_item(status: TileStatus, check_type: str, co
         "group": status.group,
         "tile": status.tile,
         "owner": status.owner,
+        "report_date": "-",
+        "report_time_sort": "-",
         "check": check_type,
         "corner_filter": corner_filter,
         "corner_rule": corner_rule,
@@ -1529,21 +1610,25 @@ def build_configured_corner_board_rows(statuses: List[TileStatus], timing_by: Di
         for check_type, rule in group_rules.items():
             label = str(rule.get("label") or f"{status.group} {check_type}")
             includes = configured_rule_include_patterns(rule)
-            all_added = False
-            for idx, version in enumerate(version_order):
-                rows = decision_timing_rows(timing_by.get((status.tile, version), []))
-                candidates = [r for r in rows if r.check_type == check_type]
-                corner = choose_worst_corner(candidates)
-                if corner:
-                    out.append(build_configured_corner_item(
-                        status, check_type, "__all__", "全部 Corner 最差", corner, version,
-                        "CURRENT" if idx == 0 else "FALLBACK_PREVIOUS",
-                        candidates, path_groups,
-                    ))
-                    all_added = True
-                    break
-            if not all_added:
-                out.append(build_missing_configured_corner_item(status, check_type, "__all__", "全部 Corner 最差", path_groups))
+            for scope, scope_label in BUILTIN_CORNER_SCOPES:
+                scope_added = False
+                for idx, version in enumerate(version_order):
+                    raw_rows = timing_by.get((status.tile, version), [])
+                    rows = raw_rows if scope == "__gc__" else decision_timing_rows(raw_rows)
+                    candidates = configured_scope_candidates(rows, check_type, scope)
+                    corner = choose_worst_corner(candidates)
+                    if corner:
+                        report_time = configured_report_time(status.tile, version, versions_by_tile)
+                        out.append(build_configured_corner_item(
+                            status, check_type, scope, scope_label, corner, version,
+                            compact_report_time(report_time), report_time,
+                            "CURRENT" if idx == 0 else "FALLBACK_PREVIOUS",
+                            candidates, path_groups,
+                        ))
+                        scope_added = True
+                        break
+                if not scope_added:
+                    out.append(build_missing_configured_corner_item(status, check_type, scope, scope_label, path_groups))
 
             for include_pattern in includes:
                 configured_added = False
@@ -1552,8 +1637,10 @@ def build_configured_corner_board_rows(statuses: List[TileStatus], timing_by: Di
                     candidates = configured_rule_candidates(rows, check_type, [include_pattern])
                     corner = choose_worst_corner(candidates)
                     if corner:
+                        report_time = configured_report_time(status.tile, version, versions_by_tile)
                         out.append(build_configured_corner_item(
                             status, check_type, include_pattern, label, corner, version,
+                            compact_report_time(report_time), report_time,
                             "CURRENT" if idx == 0 else "FALLBACK_PREVIOUS",
                             candidates, path_groups,
                         ))
@@ -1583,6 +1670,8 @@ def build_configured_drv_board_rows(configured_corner_rows: List[Dict[str, Any]]
             "group": corner_row.get("group", ""),
             "tile": tile,
             "owner": corner_row.get("owner", ""),
+            "report_date": corner_row.get("report_date", "-"),
+            "report_time_sort": corner_row.get("report_time_sort", "-"),
             "check": corner_row.get("check", ""),
             "corner_filter": corner_row.get("corner_filter", ""),
             "corner_rule": corner_row.get("corner_rule", ""),
@@ -1596,7 +1685,8 @@ def build_configured_drv_board_rows(configured_corner_rows: List[Dict[str, Any]]
                 item[f"{dtype}_severity"] = "MISSING"
             out.append(item)
             continue
-        rows = decision_drv_rows(drv_by.get((tile, source_version), []))
+        raw_rows = drv_by.get((tile, source_version), [])
+        rows = raw_rows if corner_row.get("corner_filter") == "__gc__" else decision_drv_rows(raw_rows)
         by_type = {r.drv_type: r for r in rows if r.corner == corner}
         for dtype in drv_types:
             drv_row = by_type.get(dtype)
@@ -1792,17 +1882,26 @@ def write_csv(path: Path, rows: List[Any], fields: Optional[List[str]] = None) -
 
 CSS = r"""
 :root{--bg:#f4f6fb;--panel:#fff;--text:#172033;--muted:#64748b;--line:#e5e7eb;--red:#dc2626;--orange:#ea580c;--yellow:#ca8a04;--green:#16a34a;--blue:#2563eb;--gray:#6b7280;--shadow:0 12px 32px rgba(15,23,42,.08)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Microsoft YaHei",sans-serif}.shell{max-width:1780px;margin:0 auto;padding:22px}.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}.eyebrow{font-size:12px;color:var(--muted);font-weight:900;letter-spacing:.14em;text-transform:uppercase}h1{font-size:30px;margin:4px 0 8px}.sub{font-size:13px;color:var(--muted);line-height:1.65}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav a{text-decoration:none;color:#334155;background:white;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:850}.callout{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:12px 14px;font-size:13px;font-weight:850;line-height:1.7;margin-bottom:14px}.grid{display:grid;gap:14px}.cards{grid-template-columns:repeat(7,1fr);margin-bottom:14px}.card,.panel{background:white;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}.card{padding:14px}.card .k{font-size:12px;color:var(--muted);font-weight:900}.card .v{font-size:27px;font-weight:950;margin-top:5px}.card .s{font-size:12px;color:var(--muted);margin-top:5px}.panel{padding:16px;margin-bottom:14px}.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}h2{font-size:18px;margin:0}.desc{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.55}.toolbar,.filters{display:flex;gap:8px;flex-wrap:wrap}.filters{margin:9px 0}.filters select,.filters input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-size:13px}.chip{font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;font-weight:850;color:#334155}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:950;white-space:nowrap}.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.red{color:var(--red);background:#fef2f2}.orange{color:var(--orange);background:#fff7ed}.yellow{color:var(--yellow);background:#fefce8}.green{color:var(--green);background:#f0fdf4}.blue{color:var(--blue);background:#eff6ff}.gray{color:var(--gray);background:#f3f4f6}.risk{display:flex;align-items:center;gap:8px}.bar{width:82px;height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;border-radius:999px}.mono{font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;font-size:12px}.timing-cell{display:inline-flex;min-width:148px;justify-content:center;border-radius:8px;padding:5px 8px;border:1px solid var(--line);font-weight:400;background:#fff;color:#475569}.metric-number{font-weight:900}.metric-red{color:#e11d48}.metric-orange{color:#ea580c}.metric-yellow{color:#d97706}.metric-green{color:#16a34a}.metric-missing{color:#64748b}.timing-missing{color:#64748b;background:#fff}.tablewrap{border:1px solid var(--line);border-radius:8px;overflow:auto;background:#fff;max-height:560px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px}th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap;vertical-align:top}th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#475569;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}tr:last-child td{border-bottom:none}tr:hover td{background:#fbfbfd}.sticky-key th:nth-child(-n+4),.sticky-key td:nth-child(-n+4){position:sticky;background:#fff;z-index:3}.sticky-key th:nth-child(-n+4){background:#f8fafc;z-index:4}.sticky-key th:nth-child(1),.sticky-key td:nth-child(1){left:0;min-width:72px}.sticky-key th:nth-child(2),.sticky-key td:nth-child(2){left:72px;min-width:118px}.sticky-key th:nth-child(3),.sticky-key td:nth-child(3){left:190px;min-width:110px}.sticky-key th:nth-child(4),.sticky-key td:nth-child(4){left:300px;min-width:180px;box-shadow:10px 0 14px rgba(15,23,42,.06)}.worklist-key th:nth-child(1),.worklist-key td:nth-child(1){left:0;min-width:64px}.worklist-key th:nth-child(2),.worklist-key td:nth-child(2){left:64px;min-width:116px}.worklist-key th:nth-child(3),.worklist-key td:nth-child(3){left:180px;min-width:120px}.worklist-key th:nth-child(4),.worklist-key td:nth-child(4){left:300px;min-width:84px}.configured-key th:nth-child(1),.configured-key td:nth-child(1){left:0;min-width:64px}.configured-key th:nth-child(2),.configured-key td:nth-child(2){left:64px;min-width:118px}.configured-key th:nth-child(3),.configured-key td:nth-child(3){left:182px;min-width:84px}.configured-key th:nth-child(4),.configured-key td:nth-child(4){left:266px;min-width:248px}.mainissue{max-width:560px;white-space:normal;line-height:1.45}.issue-number{color:var(--red);font-weight:950}.dist{max-width:280px;white-space:normal;line-height:1.45}.link{color:var(--blue);font-weight:850;text-decoration:none;border-bottom:1px dashed rgba(37,99,235,.35)}.mini-summary{border-left:4px solid #dbeafe;padding-left:12px;margin-top:12px}.kv{display:grid;grid-template-columns:180px 1fr;gap:8px 10px;font-size:13px}.kv div:nth-child(odd){color:var(--muted);font-weight:900}.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.minicard{border:1px solid var(--line);background:#fafafa;border-radius:8px;padding:11px}.minicard .name{font-size:12px;color:var(--muted);font-weight:900}.minicard .val{font-size:18px;font-weight:950;margin-top:4px}.section-title{font-size:15px;font-weight:950;margin:16px 0 8px}.layer{border-left:4px solid #dbeafe;padding-left:12px;margin-top:14px}.note{font-size:12px;color:var(--muted);line-height:1.6}details{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;margin-top:10px}summary{background:#f8fafc;padding:11px 13px;font-weight:900;cursor:pointer}.detailsbody{padding:12px}@media(max-width:1300px){.cards{grid-template-columns:repeat(2,1fr)}.mini{grid-template-columns:1fr}.sticky-key th:nth-child(-n+4),.sticky-key td:nth-child(-n+4){position:static;box-shadow:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Microsoft YaHei",sans-serif}.shell{max-width:1780px;margin:0 auto;padding:22px}.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}.eyebrow{font-size:12px;color:var(--muted);font-weight:900;letter-spacing:.14em;text-transform:uppercase}h1{font-size:30px;margin:4px 0 8px}.sub{font-size:13px;color:var(--muted);line-height:1.65}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav a{text-decoration:none;color:#334155;background:white;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:850}.callout{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:12px 14px;font-size:13px;font-weight:850;line-height:1.7;margin-bottom:14px}.grid{display:grid;gap:14px}.cards{grid-template-columns:repeat(7,1fr);margin-bottom:14px}.card,.panel{background:white;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}.card{padding:14px}.card .k{font-size:12px;color:var(--muted);font-weight:900}.card .v{font-size:27px;font-weight:950;margin-top:5px}.card .s{font-size:12px;color:var(--muted);margin-top:5px}.panel{padding:16px;margin-bottom:14px}.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}h2{font-size:18px;margin:0}.desc{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.55}.toolbar,.filters{display:flex;gap:8px;flex-wrap:wrap}.filters{margin:9px 0}.filters select,.filters input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-size:13px}.chip{font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;font-weight:850;color:#334155}.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:950;white-space:nowrap}.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.red{color:var(--red);background:#fef2f2}.orange{color:var(--orange);background:#fff7ed}.yellow{color:var(--yellow);background:#fefce8}.green{color:var(--green);background:#f0fdf4}.blue{color:var(--blue);background:#eff6ff}.gray{color:var(--gray);background:#f3f4f6}.risk{display:flex;align-items:center;gap:8px}.bar{width:82px;height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;border-radius:999px}.mono{font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;font-size:12px}.timing-cell{display:inline-flex;min-width:148px;justify-content:center;border-radius:8px;padding:5px 8px;border:1px solid var(--line);font-weight:400;background:#fff;color:#475569}.metric-number{font-weight:900}.metric-red{color:#e11d48}.metric-orange{color:#ea580c}.metric-yellow{color:#d97706}.metric-green{color:#16a34a}.metric-missing{color:#64748b}.timing-missing{color:#64748b;background:#fff}.tablewrap{border:1px solid var(--line);border-radius:8px;overflow:auto;background:#fff;max-height:560px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px}th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap;vertical-align:top}th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#475569;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}tr:last-child td{border-bottom:none}tr:hover td{background:#fbfbfd}.sticky-key th:nth-child(-n+4),.sticky-key td:nth-child(-n+4){position:sticky;background:#fff;z-index:3}.sticky-key th:nth-child(-n+4){background:#f8fafc;z-index:4}.sticky-key th:nth-child(1),.sticky-key td:nth-child(1){left:0;min-width:72px}.sticky-key th:nth-child(2),.sticky-key td:nth-child(2){left:72px;min-width:118px}.sticky-key th:nth-child(3),.sticky-key td:nth-child(3){left:190px;min-width:110px}.sticky-key th:nth-child(4),.sticky-key td:nth-child(4){left:300px;min-width:180px;box-shadow:10px 0 14px rgba(15,23,42,.06)}.worklist-key th:nth-child(1),.worklist-key td:nth-child(1){left:0;min-width:64px}.worklist-key th:nth-child(2),.worklist-key td:nth-child(2){left:64px;min-width:116px}.worklist-key th:nth-child(3),.worklist-key td:nth-child(3){left:180px;min-width:120px}.worklist-key th:nth-child(4),.worklist-key td:nth-child(4){left:300px;min-width:84px}.configured-key th:nth-child(1),.configured-key td:nth-child(1){left:0;min-width:64px}.configured-key th:nth-child(2),.configured-key td:nth-child(2){left:64px;min-width:118px}.configured-key th:nth-child(3),.configured-key td:nth-child(3){left:182px;min-width:84px}.configured-key th:nth-child(4),.configured-key td:nth-child(4){left:266px;min-width:92px;max-width:92px}.mainissue{max-width:560px;white-space:normal;line-height:1.45}.issue-number{color:var(--red);font-weight:950}.dist{max-width:280px;white-space:normal;line-height:1.45}.link{color:var(--blue);font-weight:850;text-decoration:none;border-bottom:1px dashed rgba(37,99,235,.35)}.mini-summary{border-left:4px solid #dbeafe;padding-left:12px;margin-top:12px}.kv{display:grid;grid-template-columns:180px 1fr;gap:8px 10px;font-size:13px}.kv div:nth-child(odd){color:var(--muted);font-weight:900}.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.minicard{border:1px solid var(--line);background:#fafafa;border-radius:8px;padding:11px}.minicard .name{font-size:12px;color:var(--muted);font-weight:900}.minicard .val{font-size:18px;font-weight:950;margin-top:4px}.section-title{font-size:15px;font-weight:950;margin:16px 0 8px}.layer{border-left:4px solid #dbeafe;padding-left:12px;margin-top:14px}.note{font-size:12px;color:var(--muted);line-height:1.6}details{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;margin-top:10px}summary{background:#f8fafc;padding:11px 13px;font-weight:900;cursor:pointer}.detailsbody{padding:12px}@media(max-width:1300px){.cards{grid-template-columns:repeat(2,1fr)}.mini{grid-template-columns:1fr}.sticky-key th:nth-child(-n+4),.sticky-key td:nth-child(-n+4){position:static;box-shadow:none}}
 """
 
 JS_SORT_FILTER = r"""
+function cellSortValue(cell){
+  return cell&&cell.dataset.sort!==undefined?cell.dataset.sort:null;
+}
 function sortTableByHeader(e){
   const th=e.target.closest('th'); if(!th||!th.closest('table')) return;
   const table=th.closest('table'); if(!table.tBodies.length) return;
   const idx=Array.prototype.indexOf.call(th.parentNode.children, th);
   const rows=Array.from(table.tBodies[0].rows), asc=th.getAttribute('data-asc')!=='1';
   rows.sort((a,b)=>{
-    const ta=(a.children[idx]?.innerText||'').replace(/,/g,''), tb=(b.children[idx]?.innerText||'').replace(/,/g,'');
+    const cellA=a.children[idx], cellB=b.children[idx];
+    const sortA=cellSortValue(cellA), sortB=cellSortValue(cellB);
+    if(sortA!==null||sortB!==null){
+      const sa=sortA||'', sb=sortB||'';
+      return asc?sa.localeCompare(sb):sb.localeCompare(sa);
+    }
+    const ta=(cellA?.innerText||'').replace(/,/g,''), tb=(cellB?.innerText||'').replace(/,/g,'');
     const na=parseFloat((ta.match(/-?\d+(\.\d+)?/)||[''])[0]), nb=parseFloat((tb.match(/-?\d+(\.\d+)?/)||[''])[0]);
     if(!isNaN(na)&&!isNaN(nb)) return asc?na-nb:nb-na;
     return asc?ta.localeCompare(tb):tb.localeCompare(ta);
@@ -1892,8 +1991,8 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
         for group in sorted({str(r.get("group", "")) for r in (configured_corner_rows or []) if r.get("group")})
     )
     cc_corner_options = "".join(
-        f'<option value="{html_escape(label)}">{html_escape(label)}</option>'
-        for label in configured_corner_filter_options(cfg)
+        f'<option value="{html_escape(value)}"{" selected" if value == "__all__" else ""}>{html_escape(label)}</option>'
+        for value, label in configured_corner_select_options(cfg)
     )
     board_trs = []
     for r in configured_corner_rows or []:
@@ -1903,6 +2002,7 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
             f"<td>{html_escape(r.get('group', ''))}</td>",
             f"<td><a class='link' href='tile/{safe_name(str(r.get('tile', '')))}.html'><b>{html_escape(r.get('tile', ''))}</b></a></td>",
             f"<td>{html_escape(r.get('owner', ''))}</td>",
+            f"<td class='mono' data-sort='{html_escape(r.get('report_time_sort', '-'))}'>{html_escape(r.get('report_date', '-'))}</td>",
             f"<td class='mono'>{html_escape(corner)}</td>",
         ]
         cells.extend(timing_cell_html(r.get(pg, "-"), r.get(f"{pg}_severity", "MISSING")).join(["<td>", "</td>"]) for pg in board_path_groups)
@@ -1917,7 +2017,7 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
         )
     configured_board_html = ""
     if board_trs:
-        configured_board_html = f"""<section class="panel" id="configured-corner"><div class="ph"><div><h2>指定 Corner 时序表</h2><div class="desc">默认显示每个 tile 在全部 active corner 中的最差 corner；筛选框可切到配置的代表 corner。path group 单元格格式为 WNS / TNS / NUM。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_corner_board.csv" download="tile_configured_corner_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredCornerTable','tile_configured_corner_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="ccCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="ccGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="ccSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="ccCorner"><option value="__all__" selected>全部 Corner 最差</option>{cc_corner_options}</select><input id="ccSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_path_groups + ['版本','来源'], board_trs, 'configuredCornerTable')}</section>"""
+        configured_board_html = f"""<section class="panel" id="configured-corner"><div class="ph"><div><h2>指定 Corner 时序表</h2><div class="desc">默认显示每个 tile 在全部 active corner 中的整体最差 corner；筛选框可切到 func、scanshift、scancapture、GC 或配置的代表 corner。GC 最差仅用于看板展示，不参与被策略忽略后的风险评分。path group 单元格格式为 WNS / TNS / NUM。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_corner_board.csv" download="tile_configured_corner_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredCornerTable','tile_configured_corner_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="ccCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="ccGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="ccSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="ccCorner">{cc_corner_options}</select><input id="ccSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','日期','Corner'] + board_path_groups + ['版本','来源'], board_trs, 'configuredCornerTable')}</section>"""
     board_drv_types = board_drv_types or []
     drv_trs = []
     for r in configured_drv_rows or []:
@@ -1927,6 +2027,7 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
             f"<td>{html_escape(r.get('group', ''))}</td>",
             f"<td><a class='link' href='tile/{safe_name(str(r.get('tile', '')))}.html'><b>{html_escape(r.get('tile', ''))}</b></a></td>",
             f"<td>{html_escape(r.get('owner', ''))}</td>",
+            f"<td class='mono' data-sort='{html_escape(r.get('report_time_sort', '-'))}'>{html_escape(r.get('report_date', '-'))}</td>",
             f"<td class='mono'>{html_escape(corner)}</td>",
         ]
         cells.extend(drv_cell_html(r.get(dtype, "-"), r.get(f"{dtype}_severity", "MISSING")).join(["<td>", "</td>"]) for dtype in board_drv_types)
@@ -1941,7 +2042,7 @@ def write_index_html(snapshot_dir: Path, cfg: Dict[str, Any], statuses: List[Til
         )
     configured_drv_html = ""
     if drv_trs:
-        configured_drv_html = f"""<section class="panel" id="configured-drv"><div class="ph"><div><h2>指定 Corner DRV 表</h2><div class="desc">复用同一批 corner 视图；默认显示全部 corner 最差行，切到配置项时查看对应 corner 的 DRV 数量。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_drv_board.csv" download="tile_configured_drv_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredDrvTable','tile_configured_drv_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="cdCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="cdGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="cdSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="cdCorner"><option value="__all__" selected>全部 Corner 最差</option>{cc_corner_options}</select><input id="cdSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','Corner'] + board_drv_types + ['版本','来源'], drv_trs, 'configuredDrvTable')}</section>"""
+        configured_drv_html = f"""<section class="panel" id="configured-drv"><div class="ph"><div><h2>指定 Corner DRV 表</h2><div class="desc">复用同一批 corner 视图；默认显示全部 corner 最差行，也可切到 func、scanshift、scancapture、GC 或配置 corner 查看对应 DRV 数量。</div></div><div class="toolbar"><a class="chip" href="data/tile_configured_drv_board.csv" download="tile_configured_drv_board.csv">导出全部 CSV</a><button class="chip" type="button" onclick="exportFilteredTableCsv('configuredDrvTable','tile_configured_drv_board.filtered.csv')">导出当前筛选</button></div></div><div class="filters"><select id="cdCheck"><option value="setup" selected>setup</option><option value="hold">hold</option><option value="">setup + hold</option></select><select id="cdGroup"><option value="">全部 Group</option>{cc_group_options}</select><select id="cdSeverity"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option><option>MISSING</option></select><select id="cdCorner">{cc_corner_options}</select><input id="cdSearch" placeholder="搜索 tile / 负责人 / corner"/></div>{table_html(['Group','Tile','负责人','日期','Corner'] + board_drv_types + ['版本','来源'], drv_trs, 'configuredDrvTable')}</section>"""
     html_doc = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>{meta_refresh}<title>{html_escape(cfg['project']['name'])}</title><style>{CSS}</style></head><body>
 <div class="shell">
   <div class="top"><div><div class="eyebrow">Tile ECO · 状态看板</div><h1>Tile ECO 状态看板</h1><div class="sub">快照：<b>{html_escape(snapshot_dir.name)}</b> · 模式：<b>{html_escape(cfg['project'].get('review_mode','closure_tracking'))}</b><br/>最新状态每 10 分钟刷新；点击 tile 查看详情。</div></div><div class="nav"><a href="../../history.html">历史</a><a href="#group">Group 概览</a><a href="#worklist">Tile 处理队列</a><a href="#configured-corner">指定 Corner 时序</a><a href="#configured-drv">指定 Corner DRV</a><a href="#policy">规则说明</a></div></div>
@@ -1990,7 +2091,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
         rep_trs.append(f"<tr><td>{html_escape(name)}</td><td>{html_escape(c.corner_class + ' ' + c.check_type)}</td><td>{html_escape(c.issue_key)}</td><td class='mono'>{html_escape(c.rep_corner)}</td><td>{badge(c.severity)}</td><td class='mono'>{fmt_float4(c.worst_wns)}</td><td class='mono'>{fmt_float4(c.worst_tns)}</td><td class='mono'>{c.max_num}</td><td>{badge(c.delta_status)}</td></tr>")
     rc_trs = []
     def select_reason_text(reason: str) -> str:
-        return str(reason).replace("auto: severity > NUM > WNS > TNS", "自动选择：等级 > NUM > WNS > TNS")
+        return str(reason).replace("auto: severity > WNS > TNS > NUM", "自动选择：等级 > WNS > TNS > NUM")
 
     for r in representative_rows or []:
         rc_trs.append(f"<tr><td>{html_escape(r.check_type)}</td><td class='mono'>{html_escape(r.corner)}</td><td>{html_escape(r.path_group)}</td><td>{badge(r.severity)}</td><td class='mono'>{fmt_float4(r.wns)}</td><td class='mono'>{fmt_float4(r.tns)}</td><td class='mono'>{'' if r.num is None else r.num}</td><td class='mono'>{fmt_delta_float(r.delta_wns)}</td><td class='mono'>{fmt_delta_int(r.delta_num)}</td><td>{badge(r.delta_status)}</td><td>{html_escape(select_reason_text(r.select_reason))}</td></tr>")
@@ -2049,7 +2150,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
     ver_trs = []
     for v in sorted(versions, key=lambda x: x.version_sort_key):
         selected = "SELECTED" if v.version == status.selected_version else "PREVIOUS" if v.version == status.previous_version else "FOUND"
-        ver_trs.append(f"<tr><td class='mono'>{html_escape(v.version)}</td><td>{badge(v.quality_status)}</td><td>{html_escape(v.quality_reason)}</td><td>{v.corner_count}</td><td>{v.timing_rows}</td><td>{v.drv_rows}</td><td class='mono'>{fmt_float4(v.worst_wns)}</td><td>{v.max_num}</td><td>{v.fail_corner_count}</td><td>{badge(selected)}</td><td class='mono'>{report_path_link(v.report_path, 'pt.rpt')}</td></tr>")
+        ver_trs.append(f"<tr><td class='mono'>{html_escape(v.version)}</td><td class='mono'>{html_escape(v.report_time or '-')}</td><td>{badge(v.quality_status)}</td><td>{html_escape(v.quality_reason)}</td><td>{v.corner_count}</td><td>{v.timing_rows}</td><td>{v.drv_rows}</td><td class='mono'>{fmt_float4(v.worst_wns)}</td><td>{v.max_num}</td><td>{v.fail_corner_count}</td><td>{badge(selected)}</td><td class='mono'>{report_path_link(v.report_path, 'pt.rpt')}</td></tr>")
     score_label = {
         "Data": "数据质量",
         "Primary Issue": "主问题",
@@ -2077,7 +2178,7 @@ def write_tile_html(snapshot_dir: Path, cfg: Dict[str, Any], status: TileStatus,
 <section class="panel" id="timing-detail"><div class="section-title">3. pt_timing_status 原表增强</div><div class="desc">行是 corner，列是 path group，单元格格式为 WNS / TNS / NUM。默认只看参与评分且非 GREEN 的问题行；需要时可切到被忽略或 GREEN。</div><div class="filters"><select id="tmPolicy"><option value="">全部策略</option><option value="ACTIVE" selected>参与评分</option><option value="IGNORED_BY_POLICY">被忽略</option></select><select id="tmCheck"><option value="">setup + hold</option><option value="setup">setup</option><option value="hold">hold</option></select><select id="tmClass"><option value="">func / scan / gc / other</option><option value="func">func</option><option value="scan">scan</option><option value="gc">gc</option><option value="other">other</option></select><select id="tmSev"><option value="">全部等级</option><option value="ISSUE" selected>只看问题</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option></select><input id="tmSearch" placeholder="搜索 corner"/></div>{table_html(['Corner'] + matrix_path_groups, timing_matrix_trs, 'timingMatrixTable')}</section>
 <section class="panel"><div class="section-title">4. drv_detail_summary 原表增强</div><div class="desc">行是 corner，列是 DRV 类型，单元格为 count。Clock DRV 单独成表，其他 DRV 保持在第二张表，便于不同负责人分工。</div><div class="filters"><select id="dmPolicy"><option value="">全部策略</option><option value="ACTIVE" selected>参与评分</option><option value="IGNORED_BY_POLICY">被忽略</option></select><select id="dmClass"><option value="">func / scan / gc / other</option><option value="func">func</option><option value="scan">scan</option><option value="gc">gc</option><option value="other">other</option></select><select id="dmSev"><option value="">全部等级</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option></select><label class="chip"><input id="dmNonzero" type="checkbox"/> 只看非零</label><input id="dmSearch" placeholder="搜索 corner"/></div><div class="section-title">Clock DRV</div>{table_html(['Corner'] + clock_drv_types, clock_drv_matrix_trs, 'clockDrvMatrixTable')}<div class="section-title">其他 DRV</div>{table_html(['Corner'] + other_drv_types, other_drv_matrix_trs, 'otherDrvMatrixTable')}</section>
 <section class="panel"><details><summary>5. 原始行证据</summary><div class="detailsbody"><div class="section-title">Timing 明细行</div><div class="filters"><select id="tfPolicy"><option value="">全部策略</option><option value="ACTIVE" selected>参与评分</option><option value="IGNORED_BY_POLICY">被忽略</option></select><select id="tfCheck"><option value="">setup + hold</option><option value="setup">setup</option><option value="hold">hold</option></select><select id="tfClass"><option value="">func / scan / gc / other</option><option value="func">func</option><option value="scan">scan</option><option value="gc">gc</option><option value="other">other</option></select><select id="tfScope"><option value="">internal / external</option><option value="internal">internal</option><option value="external">external</option></select><select id="tfSev"><option value="">全部等级</option><option value="ISSUE" selected>只看问题</option><option>RED</option><option>ORANGE</option><option>YELLOW</option><option>GREEN</option></select><select id="tfGroup"><option value="">全部 path_group</option>{timing_group_options}</select><input id="tfSearch" placeholder="搜索 corner / path_group / 规则 / 原始行"/></div>{table_html(['策略','检查','Corner 类别','范围','Corner','Path Group','等级','判定','WNS','TNS','NUM','Delta WNS','Delta NUM','命中规则','行号','原始行'], timing_trs, 'timingTable')}<div class="section-title">Clock DRV 汇总</div>{table_html(['DRV 分组','DRV 类型','等级','最大值','非零 Corner 数','最差 Corner','变化','变化数量','说明'], clock_drv_summary_trs, 'clockDrvSummaryTable')}<div class="section-title">完整 DRV 汇总</div>{table_html(['DRV 分组','DRV 类型','等级','最大值','非零 Corner 数','最差 Corner','变化','变化数量','说明'], drv_summary_trs, 'drvSummaryTable')}<details><summary>DRV 原始明细</summary><div class="detailsbody">{table_html(['策略','DRV 分组','DRV 类型','等级','判定','数量','Corner','Corner 类别','命中规则','行号','原始行'], drv_trs)}</div></details></div></details></section>
-<section class="panel" id="version-audit"><details><summary>6. 版本与审计</summary><div class="detailsbody"><div class="section-title">版本选择记录</div>{selection_html}<div class="section-title">版本历史</div>{table_html(['版本','质量','原因','Corner 数','Timing 行数','DRV 行数','最差 WNS','最大 NUM','失败 Corner 数','状态','报告路径'], ver_trs)}<div class="note">真实工程中继续保留选择策略、质量策略、raw CSV 和 report path。当前页面为该 snapshot 的固定证据页。</div></div></details></section>
+<section class="panel" id="version-audit"><details><summary>6. 版本与审计</summary><div class="detailsbody"><div class="section-title">版本选择记录</div>{selection_html}<div class="section-title">版本历史</div>{table_html(['版本','报告时间','质量','原因','Corner 数','Timing 行数','DRV 行数','最差 WNS','最大 NUM','失败 Corner 数','状态','报告路径'], ver_trs)}<div class="note">报告时间直接来自 pt.rpt 文件修改时间；版本名或路径中的时间只用于版本排序。当前页面为该 snapshot 的固定证据页。</div></div></details></section>
 </div><script>{JS_SORT_FILTER}
 function filterTimingMatrix(){{ const p=document.getElementById('tmPolicy').value,c=document.getElementById('tmCheck').value,k=document.getElementById('tmClass').value,sev=document.getElementById('tmSev').value,q=document.getElementById('tmSearch').value.toLowerCase(); document.querySelectorAll('#timingMatrixTable tbody tr').forEach(r=>{{let ok=true;if(p&&r.dataset.policy!==p)ok=false;if(c&&r.dataset.check!==c)ok=false;if(k&&r.dataset.class!==k)ok=false;if(sev==='ISSUE'&&r.dataset.sev==='GREEN')ok=false;else if(sev&&sev!=='ISSUE'&&r.dataset.sev!==sev)ok=false;if(q&&!r.innerText.toLowerCase().includes(q))ok=false;r.style.display=ok?'':'none';}});}}
 ['tmPolicy','tmCheck','tmClass','tmSev','tmSearch'].forEach(id=>{{const el=document.getElementById(id); if(el){{el.addEventListener('input',filterTimingMatrix); el.addEventListener('change',filterTimingMatrix);}}}});
@@ -2343,7 +2444,16 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
 
     # CSV outputs
     write_csv(tmp_dir / "data" / "tile_report_discovery.csv", reports)
-    write_csv(tmp_dir / "data" / "tile_version_quality.csv", summaries)
+    write_csv(
+        tmp_dir / "data" / "tile_version_quality.csv",
+        summaries,
+        fields=[
+            "tile", "group", "group_leader", "owner", "version", "report_time",
+            "version_sort_key", "report_path", "quality_status", "quality_reason",
+            "corner_count", "timing_rows", "drv_rows", "worst_wns", "worst_tns",
+            "max_num", "fail_corner_count", "red_row_count", "orange_row_count",
+        ],
+    )
     write_csv(tmp_dir / "data" / "tile_timing_long.csv", all_timing)
     write_csv(tmp_dir / "data" / "tile_drv_long.csv", all_drv)
     write_csv(tmp_dir / "data" / "tile_issue_cluster_summary.csv", all_clusters)
@@ -2356,12 +2466,12 @@ def build_dashboard(cfg: Dict[str, Any]) -> Path:
     write_csv(
         tmp_dir / "data" / "tile_configured_corner_board.csv",
         configured_corner_rows,
-        fields=["group", "tile", "owner", "check", "corner_filter", "corner"] + board_path_groups + ["source_version", "corner_status"],
+        fields=["group", "tile", "owner", "report_date", "check", "corner_filter", "corner"] + board_path_groups + ["source_version", "corner_status"],
     )
     write_csv(
         tmp_dir / "data" / "tile_configured_drv_board.csv",
         configured_drv_rows,
-        fields=["group", "tile", "owner", "check", "corner_filter", "corner"] + board_drv_types + ["source_version", "corner_status"],
+        fields=["group", "tile", "owner", "report_date", "check", "corner_filter", "corner"] + board_drv_types + ["source_version", "corner_status"],
     )
     risk_rows = []
     for tile, rows in score_by_tile.items():

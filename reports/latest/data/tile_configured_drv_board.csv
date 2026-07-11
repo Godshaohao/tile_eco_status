@@ -1,25 +1,73 @@
-﻿group,tile,owner,check,corner_filter,corner,clk_tran,data_tran,clk_double_switch,noise_all_vio,max_cap,max_fanout,min_period,min_pulse_width,noise_height,clock_noise_height,non_clk,Not_Annotated,data_deltaDelay,clk_deltaDelay,source_version,corner_status
-dnoc,dnoc_core,张工,hold,__all__,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
-dnoc,dnoc_core,张工,setup,__all__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
-dnoc,dnoc_core,张工,hold,*ffgnp0p715v0c*hold*,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
-dnoc,dnoc_core,张工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
-dnoc,dnoc_dma,李工,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-dnoc,dnoc_dma,李工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-dpc,dpc_ctrl,陈工,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1700,CURRENT
-dpc,dpc_ctrl,陈工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1700,CURRENT
-dpc,dpc_mem,刘工,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-dpc,dpc_mem,刘工,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-soc,soc_bus,王工,setup,__all__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1600,CURRENT
-soc,soc_bus,王工,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1600,CURRENT
-soc,soc_l3,赵工,setup,__all__,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-soc,soc_l3,赵工,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
-dnoc,dnoc_dma,李工,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-dnoc,dnoc_dma,李工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-dpc,dpc_ctrl,陈工,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-dpc,dpc_ctrl,陈工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-dpc,dpc_mem,刘工,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-dpc,dpc_mem,刘工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-soc,soc_bus,王工,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-soc,soc_bus,王工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-soc,soc_l3,赵工,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
-soc,soc_l3,赵工,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+﻿group,tile,owner,report_date,check,corner_filter,corner,clk_tran,data_tran,clk_double_switch,noise_all_vio,max_cap,max_fanout,min_period,min_pulse_width,noise_height,clock_noise_height,non_clk,Not_Annotated,data_deltaDelay,clk_deltaDelay,source_version,corner_status
+dnoc,dnoc_core,张工,7/2 15:49,hold,__gc__,pt_gc_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,6,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,hold,__all__,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,setup,__all__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,hold,__func__,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,setup,__func__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,hold,*ffgnp0p715v0c*hold*,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_core,张工,7/2 15:49,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,v20260701_1830,CURRENT
+dnoc,dnoc_dma,李工,7/4 11:38,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dnoc,dnoc_dma,李工,7/4 11:38,setup,__func__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dnoc,dnoc_dma,李工,7/4 11:38,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dpc,dpc_ctrl,陈工,7/4 10:26,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1700,CURRENT
+dpc,dpc_ctrl,陈工,7/4 10:26,setup,__func__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1700,CURRENT
+dpc,dpc_ctrl,陈工,7/4 10:26,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1700,CURRENT
+dpc,dpc_mem,刘工,7/4 11:38,setup,__all__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dpc,dpc_mem,刘工,7/4 11:38,setup,__func__,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dpc,dpc_mem,刘工,7/4 11:38,setup,*tt0p75v85c*setup*,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+soc,soc_bus,王工,7/2 15:49,setup,__all__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1600,CURRENT
+soc,soc_bus,王工,7/2 15:49,setup,__func__,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1600,CURRENT
+soc,soc_bus,王工,7/2 15:49,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1600,CURRENT
+soc,soc_l3,赵工,7/4 11:38,setup,__all__,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+soc,soc_l3,赵工,7/4 11:38,setup,__func__,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+soc,soc_l3,赵工,7/4 11:38,setup,*ssgnp0p675*setup*,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0,run_20260701_1710,CURRENT
+dnoc,dnoc_core,张工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_core,张工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_core,张工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_core,张工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_core,张工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,__func__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dnoc,dnoc_dma,李工,-,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,__func__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_ctrl,陈工,-,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,__func__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+dpc,dpc_mem,刘工,-,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,__func__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_bus,王工,-,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,__all__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,__func__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,setup,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,__scanshift__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,setup,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,__scancapture__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,setup,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,__gc__,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING
+soc,soc_l3,赵工,-,hold,*ffgnp0p715v0c*hold*,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,MISSING

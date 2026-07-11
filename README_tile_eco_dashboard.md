@@ -69,7 +69,9 @@ input:
 
 如果要调整 risk/priority 的权重、分数段、DRV 阈值或 timing 阈值，改 `config/tile_eco_policy.yaml`。主脚本会在读取 dashboard config 时自动合并这个 policy 文件。
 
-首页的 `指定 Corner 时序表` 用 `representative_corners.group_rules` 配置。默认筛选项是 `全部 Corner 最差`：每个 tile/check 只显示当前 active corner 里的最差 corner，避免把所有 corner 铺满首页。筛选框里会列出配置的代表 corner 规则，例如 `tt75 setup`、`ss675 setup`、`func hold`；切到这些筛选项时，表格显示对应规则命中的实际 corner。若当前版本没有该配置 corner，脚本会向前查找该 tile 的历史 VALID 版本；仍找不到时保留一行 `MISSING_RULE_CORNER`，方便看出配置缺口。每个单元格格式是 `WNS / TNS / NUM`，颜色直接来自 `timing_thresholds` 判出的 RED/ORANGE/YELLOW/GREEN，不是额外一套展示评分。
+首页的 `指定 Corner 时序表` 用 `representative_corners.group_rules` 配置。默认筛选项是 `全部 Corner 最差`：每个 tile/check 只显示当前 active corner 里的整体最差 corner，避免把所有 corner 铺满首页。内置筛选还提供 `func 最差`、`scanshift 最差`、`scancapture 最差`，它们分别在对应 corner 范围内选整体最差 corner；这几类都不是按 path group 各自混合取最差，而是保留“一行一个 corner”的 debug 语义。筛选框里也会列出配置的代表 corner 规则，例如 `tt75 setup`、`ss675 setup`、`func hold`；切到这些筛选项时，表格显示对应规则命中的实际 corner。若当前版本没有该配置 corner，脚本会向前查找该 tile 的历史 VALID 版本；仍找不到时保留一行 `MISSING_RULE_CORNER`，方便看出配置缺口。每个单元格格式是 `WNS / TNS / NUM`，颜色直接来自 `timing_thresholds` 判出的 RED/ORANGE/YELLOW/GREEN，不是额外一套展示评分。
+
+详情页 `版本与审计` 的版本历史包含 `报告时间`。该字段直接来自 `pt.rpt` 文件修改时间；版本名或 report 路径中的时间只用于版本排序。10 分钟扫描时间仍属于 dashboard 快照/历史信息，不混入单个版本的报告时间。
 
 `Configured DRV Board` 复用同一个 configured corner，横向展开 DRV 类型；输出 CSV 是 `data/tile_configured_drv_board.csv`：
 
