@@ -1,0 +1,171 @@
+# Tile ECO Dashboard policy 配置
+#
+# 使用原则：
+# - 这个文件只控制阈值、评分和 priority override，不改变 parser 抽取到的原始数据。
+# - Risk Score 是 review 排序分，不等价于 signoff 结论。
+# - 每个评分块里的 enabled 可以临时关闭该因素的加分/扣分。
+# - 例如不想让 GC 特殊 corner 影响排序时，设置：
+#     risk_score:
+#       gc_special:
+#         enabled: false
+# - 如果不想让某类 corner 参与主因/评分/signoff，使用 skip_corners；detail 仍保留证据。
+
+policy:
+  # Corner 决策忽略规则。
+  # enabled=false 时不生效；enabled=true 时，匹配 patterns 的 timing/DRV row 会标记为 IGNORED_BY_POLICY。
+  # 这一步发生在 corner_class 分类之前，所以 pt_func_xxx_gc 命中 "*_gc" 后不会再被当成 func。
+  # corner_classes 会在 corner_class 分类后生效，适合 pt_gc_xxx_hold 这类不带 _gc 后缀的命名。
+  # IGNORED_BY_POLICY 不参与主因、评分、signoff 和主页面汇总，但仍会保留在 tile detail/CSV 里用于 debug。
+  # 常用场景：临时不让 GC suffix corner 影响当前 review 结论。
+  # 注意：不建议默认忽略 unknown_corner，除非确认它是无效噪声；否则会隐藏 parser 识别问题。
+  skip_corners:
+    enabled: true
+    corner_classes:
+      - gc
+    patterns:
+      # GC corner 名字如果以 _gc 结尾，用这一条。
+      # - "*_gc"
+      # GC corner 名字如果是 _gc_hold / _gc_setup 这类中间片段，用这一条。
+      # - "*_gc_*"
+      # 只有确认 unknown_corner 是无效行时再打开。
+      # - unknown_corner
+
+  # Timing 严重度阈值。
+  # WNS 阈值单位是 ps；TNS 阈值单位是 ns；NUM 是 violation path 数量。
+  # internal/external 会分别用于 tile 内部路径和接口路径。
+  timing_thresholds:
+    internal:
+      green_wns_ps: 50
+      yellow_wns_ps: 100
+      green_tns_ns: 10
+      yellow_tns_ns: 100
+      green_num: 10
+      yellow_num: 1000
+    external:
+      green_wns_ps: 100
+      yellow_wns_ps: 300
+      green_tns_ns: 20
+      yellow_tns_ns: 200
+      green_num: 50
+      yellow_num: 1000
+
+  # DRV 类型分组和严重度阈值。
+  # clock_types 会显示为 clock 类 DRV；annotation_types 会显示为 annotation 类。
+  # red/orange/yellow_count 是非零 count 的分级阈值。
+  drv:
+    clock_types:
+      - clk_tran
+      - clk_deltaDelay
+      - clk_double_switch
+      - clock_noise_height
+      - min_period
+      - min_pulse_width
+    annotation_types:
+      - Not_Annotated
+      - non_clk
+    red_count: 100
+    orange_count: 20
+    yellow_count: 1
+    not_annotated_p0: true
+
+  # Acceptance 是“是否允许带问题通过”的规则说明。
+  # 这里不隐藏数据，只影响 acceptance 字段和 rule hit 文案。
+  acceptance:
+    timing:
+      allow_negative_wns: false
+      allow_num_gt_zero: false
+    drv:
+      allowed_nonzero_types:
+        - non_clk
+      max_allowed:
+        non_clk: 10
+
+  # Risk Score 是主页面排序用的 0-100 分。
+  # priority 分段由 bands 控制；特殊场景还可能由下方 priority override 抬高。
+  risk_score:
+    # score >= p0/p1/p2/p3 时进入对应 priority 档位。
+    bands:
+      p0: 85
+      p1: 65
+      p2: 40
+      p3: 15
+
+    # 数据缺失/解析失败直接给高风险；SUSPECT 给轻度加分。
+    data_unknown_score: 100
+    data_unknown_row_points: 25
+    data_suspect_score: 15
+
+    # 主问题分数：取当前 tile 最重要的 issue cluster。
+    # 关闭 enabled 后，主问题仍展示，但不贡献排序分。
+    primary_issue:
+      enabled: true
+      severity_points:
+        RED: 28
+        ORANGE: 18
+        YELLOW: 8
+        GREEN: 0
+      gc_red_floor: 24
+      external_red_cap: 24
+      internal_func_red_bonus: 6
+      extreme_wns_threshold_ns: -0.10
+      extreme_wns_bonus: 4
+      max_points: 38
+
+    # 问题类型数量加分：issue cluster 越多，说明问题越分散。
+    issue_diversity:
+      enabled: true
+      thresholds:
+        - min: 6
+          points: 14
+        - min: 4
+          points: 10
+        - min: 2
+          points: 4
+        - min: 1
+          points: 2
+
+    # fail corner 覆盖面加分：同类问题影响 corner 越多，排序越靠前。
+    corner_spread:
+      enabled: true
+      thresholds:
+        - min: 51
+          points: 18
+        - min: 21
+          points: 14
+        - min: 6
+          points: 8
+        - min: 1
+          points: 3
+
+    # GC 特殊 corner 加分和 priority override。
+    # 不关心 GC 时，把 enabled 改成 false；GC 数据仍会在 detail 中展示。
+    gc_special:
+      enabled: true
+      red_points: 10
+      worsening_red_points: 14
+
+    # DRV 加分。clock DRV 默认比普通 physical/annotation 更靠前。
+    drv_score:
+      enabled: true
+      clock:
+        RED: 14
+        ORANGE: 9
+        YELLOW: 5
+      other:
+        RED: 8
+        ORANGE: 8
+        YELLOW: 3
+
+    # Delta 趋势加分：恶化加分，改善扣分。
+    delta_score:
+      enabled: true
+      primary_worse: 12
+      any_worse: 7
+      any_better: -8
+
+    # Priority override：即使总分没到对应 bands，也可以因特殊情况抬高 priority。
+    # gc_special.enabled=false 时，下面两个 GC override 不生效。
+    gc_red_min_priority: P1
+    gc_red_worse_priority: P0
+    external_red_min_priority: P1
+    clock_orange_min_priority: P1

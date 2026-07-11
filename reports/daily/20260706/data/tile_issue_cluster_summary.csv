@@ -1,0 +1,12 @@
+tile,version,issue_key,timing_scope,corner_class,check_type,path_group,severity,corners,worst_wns,worst_tns,max_num,delta_status,delta_detail,rep_corner
+dnoc_core,v20260701_1830,internal/func/setup/rep_reg2reg,internal,func,setup,rep_reg2reg,RED,1,-0.1420,-24.0000,42,无对比,无前一版本问题簇,pt_func_tt0p75v85c_reg2out_setup
+dnoc_core,v20260701_1830,internal/func/setup/reg2rams,internal,func,setup,reg2rams,ORANGE,1,-0.0270,-1.2200,138,混合,"ΔWNS=+0.0040, ΔNUM=+44",pt_func_ssgnp0p675v125c_cworst125c_setup
+dnoc_core,v20260701_1830,internal/func/hold/reg2reg,internal,func,hold,reg2reg,YELLOW,2,-0.0047,-0.0084,4,持平,"ΔWNS=-0.0027, ΔNUM=+2",pt_func_ffgnp0p715v0c_cworst0c_hold
+dnoc_core,v20260701_1830,internal/func/setup/reg2reg,internal,func,setup,reg2reg,YELLOW,2,-0.0020,-0.0010,1,持平,"ΔWNS=-0.0010, ΔNUM=+1",pt_func_tt0p75v85c_reg2out_setup
+dnoc_dma,run_20260701_1710,internal/func/setup/reg2reg,internal,func,setup,reg2reg,ORANGE,1,-0.0700,-2.0000,22,无对比,无前一版本问题簇,pt_func_tt0p75v85c_setup
+dnoc_dma,run_20260701_1710,internal/func/setup/reg2cgate,internal,func,setup,reg2cgate,YELLOW,1,-0.0010,-0.0100,1,无对比,无前一版本问题簇,pt_func_tt0p75v85c_setup
+dpc_mem,run_20260701_1710,internal/func/setup/reg2rams,internal,func,setup,reg2rams,RED,1,-0.1300,-20.0000,80,无对比,无前一版本问题簇,pt_func_tt0p75v85c_setup
+soc_bus,run_20260701_1600,internal/func/setup/rep_reg2reg,internal,func,setup,rep_reg2reg,RED,2,-0.2200,-80.0000,300,无对比,无前一版本问题簇,pt_func_tt0p75v85c_reg2out_setup
+soc_bus,run_20260701_1600,internal/func/setup/reg2rams,internal,func,setup,reg2rams,ORANGE,1,-0.0050,-0.1000,16,无对比,无前一版本问题簇,pt_func_tt0p75v85c_setup
+soc_bus,run_20260701_1600,internal/func/setup/reg2reg,internal,func,setup,reg2reg,YELLOW,3,-0.0100,-0.1000,2,无对比,无前一版本问题簇,pt_func_tt0p75v85c_reg2out_setup
+soc_l3,run_20260701_1710,internal/func/setup/reg2reg,internal,func,setup,reg2reg,YELLOW,1,-0.0020,-0.0040,1,无对比,无前一版本问题簇,pt_func_ssgnp0p675v125c_reg2out_setup

@@ -1,0 +1,8 @@
+﻿tile,group,group_leader,owner,version_id,version_sort_key,version_time,report_path,rel_report_path,mtime
+dnoc_core,dnoc,Leader_DNOC,张工,v20260701_1500,20260701_1500__v20260701_1500__1782978569,20260701_1500,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1500/pt.rpt,v20260701_1500/pt.rpt,1782978568.6332
+dnoc_core,dnoc,Leader_DNOC,张工,v20260701_1830,20260701_1830__v20260701_1830__1782978568,20260701_1830,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1830/pt.rpt,v20260701_1830/pt.rpt,1782978568.0312
+dnoc_dma,dnoc,Leader_DNOC,李工,run_20260701_1710,20260701_1710__run_20260701_1710__1783136315,20260701_1710,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_dma/run_20260701_1710/pt.rpt,run_20260701_1710/pt.rpt,1783136315.4804
+dpc_ctrl,dpc,Leader_DPC,陈工,run_20260701_1700,20260701_1700__run_20260701_1700__1783131985,20260701_1700,/home/polaris/proj/mx/tile_eco_status/sample_input/dpc_ctrl/run_20260701_1700/pt.rpt,run_20260701_1700/pt.rpt,1783131984.6322
+dpc_mem,dpc,Leader_DPC,刘工,run_20260701_1710,20260701_1710__run_20260701_1710__1783136316,20260701_1710,/home/polaris/proj/mx/tile_eco_status/sample_input/dpc_mem/run_20260701_1710/pt.rpt,run_20260701_1710/pt.rpt,1783136315.8624
+soc_bus,soc,Leader_SOC,王工,run_20260701_1600,20260701_1600__run_20260701_1600__1782978569,20260701_1600,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_bus/run_20260701_1600/pt.rpt,run_20260701_1600/pt.rpt,1782978569.2302
+soc_l3,soc,Leader_SOC,赵工,run_20260701_1710,20260701_1710__run_20260701_1710__1783136316,20260701_1710,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_l3/run_20260701_1710/pt.rpt,run_20260701_1710/pt.rpt,1783136316.2184

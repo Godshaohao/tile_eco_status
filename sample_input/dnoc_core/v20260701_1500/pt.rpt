@@ -1,11 +1,22 @@
-pt_timing_status
-check corner path_group WNS TNS NUM
-hold pt_func_ffgnp0p715v0c_cworst0c_hold reg2reg -0.092 -12.20 1220
-hold pt_gc_ffgnp0p715v0c_cworst0c_hold reg2reg -0.053 -3.90 320
-setup pt_func_ssgnp0p675v125c_cworst125c_setup reg2rams -0.031 -1.40 94
+drv_detail_summary:
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | clk_tran | data_tran | clk_double_switch | noise_all_vio |
+max_cap | max_fanout | min_period | min_pulse_width | noise_height | clock_noise_height | non_clk | Not_Annotated |
+data_deltaDelay| clk_deltaDelay |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_ffgnp0p715v0c_cbest0c_hold           | 58       | 0         | 0                 | 0             | 0       | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 0               | 0              |
+|     2 | pt_func_ssgnp0p675v125c_cworst125c_setup     | 0        | 0         | 0                 | 0             | 14      | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 0               | 0              |
+|     3 | pt_scan_ffgnp0p715v0c_hold                   | 0        | 0         | 0                 | 0             | 0       | 0          | NA         | NA              | 0            | 0                  | 8       | 0             | 0               | 0              |
 
-drv_detail_summary
-drv_type corner count
-clk_tran pt_func_ffgnp0p715v0c_cworst0c_hold 58
-max_cap pt_func_ssgnp0p675v125c_cworst125c_setup 14
-non_clk pt_scan_ffgnp0p715v0c_hold 8
+pt_timing_status
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | reg2reg |
+reg2cgate |
+reg2rams | rams2reg | rep_reg2reg
+| clock_gating_default |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | WNS     | TNS      | NUM  | WNS    | TNS    | NUM | WNS     | TNS     | NUM | WNS    | TNS    | NUM | WNS    | TNS    | NUM | WNS | TNS | NUM |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_ffgnp0p715v0c_cbest0c_hold           | -0.0020 | -0.0040  | 2    | 0.0090 | 0.0000 | 0   | 0.0010  | 0.0000  | 0   | 0.0500 | 0.0000 | 0   | 0.0100 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     2 | pt_gc_ffgnp0p715v0c_cworst0c_hold            | -0.0530 | -3.9000  | 320  | 0.0030 | 0.0000 | 0   | -0.0060 | -0.2000 | 3   | 0.0180 | 0.0000 | 0   | 0.0050 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |
+|     3 | pt_func_ssgnp0p675v125c_cworst125c_setup     | -0.0010 | -0.0000  | 0    | 0.0200 | 0.0000 | 0   | -0.0310 | -1.4000 | 94  | 0.0140 | 0.0000 | 0   | 0.0500 | 0.0000 | 0   | 0.0 | 0.0 | 0.0 |

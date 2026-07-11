@@ -1,10 +1,20 @@
-pt_timing_status
-check corner path_group WNS TNS NUM
-setup pt_func_tt0p75v85c_reg2out_setup reg2out -0.220 -80.00 300
-setup pt_func_ssgnp0p675v125c_reg2out_setup reg2out -0.180 -62.00 210
-setup pt_func_tt0p75v85c_setup reg2rams -0.005 -0.10 16
+drv_detail_summary:
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | clk_tran | data_tran | clk_double_switch | noise_all_vio |
+max_cap | max_fanout | min_period | min_pulse_width | noise_height | clock_noise_height | non_clk | Not_Annotated |
+data_deltaDelay| clk_deltaDelay |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_tt0p75v85c_setup                     | 0        | 0         | 0                 | 0             | 6       | 0          | NA         | NA              | 0            | 0                  | 0       | 0             | 0               | 0              |
 
-drv_detail_summary
-drv_type corner count
-clk_tran pt_func_tt0p75v85c_setup 0
-max_cap pt_func_tt0p75v85c_setup 6
+pt_timing_status
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | reg2reg |
+reg2cgate |
+reg2rams | rams2reg
+| rep_reg2reg |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| index | target_name                                  | WNS     | TNS      | NUM  | WNS    | TNS    | NUM | WNS     | TNS     | NUM | WNS    | TNS    | NUM | WNS    | TNS    | NUM |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|     1 | pt_func_tt0p75v85c_reg2out_setup             | -0.0100 | -0.1000  | 2    | 0.0100 | 0.0000 | 0   | 0.0030  | 0.0000  | 0   | 0.0100 | 0.0000 | 0   | -0.2200| -80.000| 300 |
+|     2 | pt_func_ssgnp0p675v125c_reg2out_setup        | -0.0040 | -0.0200  | 1    | 0.0080 | 0.0000 | 0   | 0.0020  | 0.0000  | 0   | 0.0120 | 0.0000 | 0   | -0.1800| -62.000| 210 |
+|     3 | pt_func_tt0p75v85c_setup                     | -0.0020 | -0.0100  | 1    | 0.0120 | 0.0000 | 0   | -0.0050 | -0.1000 | 16  | 0.0200 | 0.0000 | 0   | 0.0500 | 0.0000 | 0   |

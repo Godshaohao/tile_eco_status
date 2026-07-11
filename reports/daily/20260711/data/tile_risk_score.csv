@@ -1,0 +1,43 @@
+﻿tile,score_item,points,reason
+dnoc_core,Data,0,VALID
+dnoc_core,Primary Issue,38,internal/func/setup/rep_reg2reg
+dnoc_core,Issue Diversity,10,4 issue clusters
+dnoc_core,Corner Spread,8,6 fail corners
+dnoc_core,GC Special,0,GC clean
+dnoc_core,Clock/DRV,9,clock/DRV risk
+dnoc_core,Delta,0,"无对比,混合,持平"
+dnoc_dma,Data,0,VALID
+dnoc_dma,Primary Issue,18,internal/func/setup/reg2reg
+dnoc_dma,Issue Diversity,4,2 issue clusters
+dnoc_dma,Corner Spread,3,2 fail corners
+dnoc_dma,GC Special,0,GC clean
+dnoc_dma,Clock/DRV,0,OK
+dnoc_dma,Delta,0,"无对比,无对比"
+dpc_ctrl,Data,0,VALID
+dpc_ctrl,Primary Issue,0,clean
+dpc_ctrl,Issue Diversity,0,0 issue clusters
+dpc_ctrl,Corner Spread,0,0 fail corners
+dpc_ctrl,GC Special,0,GC clean
+dpc_ctrl,Clock/DRV,0,OK
+dpc_ctrl,Delta,0,clean
+dpc_mem,Data,0,VALID
+dpc_mem,Primary Issue,38,internal/func/setup/reg2rams
+dpc_mem,Issue Diversity,2,1 issue clusters
+dpc_mem,Corner Spread,3,1 fail corners
+dpc_mem,GC Special,0,GC clean
+dpc_mem,Clock/DRV,0,OK
+dpc_mem,Delta,0,无对比
+soc_bus,Data,0,VALID
+soc_bus,Primary Issue,38,internal/func/setup/rep_reg2reg
+soc_bus,Issue Diversity,4,3 issue clusters
+soc_bus,Corner Spread,8,6 fail corners
+soc_bus,GC Special,0,GC clean
+soc_bus,Clock/DRV,3,clock/DRV risk
+soc_bus,Delta,0,"无对比,无对比,无对比"
+soc_l3,Data,0,VALID
+soc_l3,Primary Issue,8,internal/func/setup/reg2reg
+soc_l3,Issue Diversity,2,1 issue clusters
+soc_l3,Corner Spread,3,1 fail corners
+soc_l3,GC Special,0,GC clean
+soc_l3,Clock/DRV,0,OK
+soc_l3,Delta,0,无对比

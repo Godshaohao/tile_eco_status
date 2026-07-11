@@ -1,0 +1,3 @@
+tile,selected_version,selected_version_sort_key,selection_policy,selection_status,selection_reason,selection_warning,version_count,valid_version_count,previous_valid_version,report_path
+dnoc_core,v20260701_1830,20260701_1830__v20260701_1830__1782978568,latest_valid,OK,latest VALID version,,2,2,v20260701_1500,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1830/pt.rpt
+soc_bus,run_20260701_1600,20260701_1600__run_20260701_1600__1782978569,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_bus/run_20260701_1600/pt.rpt

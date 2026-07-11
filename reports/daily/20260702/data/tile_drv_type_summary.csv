@@ -1,0 +1,6 @@
+tile,version,drv_group,drv_type,max_count,nonzero_corner_count,worst_corner,severity,delta_status,delta_count,note
+dnoc_core,v20260701_1830,clock,clk_tran,86,1,pt_func_ffgnp0p715v0c_cbest0c_hold,ORANGE,恶化,28,ORANGE: clk_tran count=86; acceptance: clk_tran nonzero not allowed
+dnoc_core,v20260701_1830,clock,clock_noise_height,6,1,pt_gc_ffgnp0p715v0c_cworst0c_hold,YELLOW,无对比,,YELLOW: clock_noise_height count=6; acceptance: clock_noise_height nonzero not allowed
+dnoc_core,v20260701_1830,physical,max_cap,14,1,pt_func_ssgnp0p675v125c_cworst125c_setup,YELLOW,持平,0,YELLOW: max_cap count=14; acceptance: max_cap nonzero not allowed
+dnoc_core,v20260701_1830,other,data_deltaDelay,2,1,pt_func_ffgnp0p715v0c_rcworst0c_hold,YELLOW,无对比,,YELLOW: data_deltaDelay count=2; acceptance: data_deltaDelay nonzero not allowed
+soc_bus,run_20260701_1600,physical,max_cap,6,1,pt_func_tt0p75v85c_setup,YELLOW,无对比,,YELLOW: max_cap count=6; acceptance: max_cap nonzero not allowed

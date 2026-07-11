@@ -1,0 +1,4 @@
+tile,group,group_leader,owner,version_id,version_sort_key,version_time,report_path,rel_report_path,mtime
+dnoc_core,dnoc,Leader_DNOC,Owner_A,v20260701_1500,20260701_1500__v20260701_1500__1782978569,20260701_1500,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1500/pt.rpt,v20260701_1500/pt.rpt,1782978568.6332
+dnoc_core,dnoc,Leader_DNOC,Owner_A,v20260701_1830,20260701_1830__v20260701_1830__1782978568,20260701_1830,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1830/pt.rpt,v20260701_1830/pt.rpt,1782978568.0312
+soc_bus,soc,Leader_SOC,Owner_C,run_20260701_1600,20260701_1600__run_20260701_1600__1782978569,20260701_1600,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_bus/run_20260701_1600/pt.rpt,run_20260701_1600/pt.rpt,1782978569.2302

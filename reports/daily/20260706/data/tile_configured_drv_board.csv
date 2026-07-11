@@ -1,0 +1,13 @@
+group,tile,owner,corner,clk_tran,data_tran,clk_double_switch,noise_all_vio,max_cap,max_fanout,min_period,min_pulse_width,noise_height,clock_noise_height,non_clk,Not_Annotated,data_deltaDelay,clk_deltaDelay
+dnoc,dnoc_core,Owner_A,pt_func_ffgnp0p715v0c_cworst0c_hold,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_core,Owner_A,pt_func_tt0p75v85c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_dma,Owner_B,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dpc,dpc_ctrl,Owner_D,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dpc,dpc_mem,Owner_F,pt_func_tt0p75v85c_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+soc,soc_bus,Owner_C,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+soc,soc_l3,Owner_E,pt_func_ssgnp0p675v125c_reg2out_setup,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dnoc,dnoc_dma,Owner_B,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+dpc,dpc_ctrl,Owner_D,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+dpc,dpc_mem,Owner_F,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+soc,soc_bus,Owner_C,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+soc,soc_l3,Owner_E,MISSING_RULE_CORNER,-,-,-,-,-,-,-,-,-,-,-,-,-,-

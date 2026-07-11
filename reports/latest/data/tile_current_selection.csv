@@ -1,0 +1,7 @@
+﻿tile,selected_version,selected_version_sort_key,selection_policy,selection_status,selection_reason,selection_warning,version_count,valid_version_count,previous_valid_version,report_path
+dnoc_core,v20260701_1830,20260701_1830__v20260701_1830__1782978568,latest_valid,OK,latest VALID version,,2,2,v20260701_1500,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_core/v20260701_1830/pt.rpt
+dnoc_dma,run_20260701_1710,20260701_1710__run_20260701_1710__1783136315,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/dnoc_dma/run_20260701_1710/pt.rpt
+dpc_ctrl,run_20260701_1700,20260701_1700__run_20260701_1700__1783131985,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/dpc_ctrl/run_20260701_1700/pt.rpt
+dpc_mem,run_20260701_1710,20260701_1710__run_20260701_1710__1783136316,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/dpc_mem/run_20260701_1710/pt.rpt
+soc_bus,run_20260701_1600,20260701_1600__run_20260701_1600__1782978569,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_bus/run_20260701_1600/pt.rpt
+soc_l3,run_20260701_1710,20260701_1710__run_20260701_1710__1783136316,latest_valid,OK,latest VALID version,,1,1,,/home/polaris/proj/mx/tile_eco_status/sample_input/soc_l3/run_20260701_1710/pt.rpt

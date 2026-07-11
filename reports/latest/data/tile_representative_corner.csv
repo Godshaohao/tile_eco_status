@@ -1,0 +1,13 @@
+﻿tile,version,check_type,corner,path_group,severity,wns,tns,num,delta_wns,delta_num,delta_status,select_reason
+dnoc_core,v20260701_1830,setup,pt_func_tt0p75v85c_reg2out_setup,rep_reg2reg,RED,-0.1420,-24.0000,42,,,无对比,auto: severity > WNS > TNS > NUM
+dnoc_core,v20260701_1830,hold,pt_func_ffgnp0p715v0c_cworst0c_hold,reg2reg,YELLOW,-0.0047,-0.0084,4,,,无对比,auto: severity > WNS > TNS > NUM
+dnoc_dma,run_20260701_1710,setup,pt_func_tt0p75v85c_setup,reg2reg,ORANGE,-0.0700,-2.0000,22,,,无对比,auto: severity > WNS > TNS > NUM
+dnoc_dma,run_20260701_1710,hold,-,-,GRAY,,,,,,无对比,no hold rows
+dpc_ctrl,run_20260701_1700,setup,pt_func_tt0p75v85c_setup,reg2cgate,GREEN,0.0120,0.0000,0,,,无对比,auto: severity > WNS > TNS > NUM
+dpc_ctrl,run_20260701_1700,hold,-,-,GRAY,,,,,,无对比,no hold rows
+dpc_mem,run_20260701_1710,setup,pt_func_tt0p75v85c_setup,reg2rams,RED,-0.1300,-20.0000,80,,,无对比,auto: severity > WNS > TNS > NUM
+dpc_mem,run_20260701_1710,hold,-,-,GRAY,,,,,,无对比,no hold rows
+soc_bus,run_20260701_1600,setup,pt_func_tt0p75v85c_reg2out_setup,rep_reg2reg,RED,-0.2200,-80.0000,300,,,无对比,auto: severity > WNS > TNS > NUM
+soc_bus,run_20260701_1600,hold,-,-,GRAY,,,,,,无对比,no hold rows
+soc_l3,run_20260701_1710,setup,pt_func_ssgnp0p675v125c_reg2out_setup,reg2reg,YELLOW,-0.0020,-0.0040,1,,,无对比,auto: severity > WNS > TNS > NUM
+soc_l3,run_20260701_1710,hold,-,-,GRAY,,,,,,无对比,no hold rows
